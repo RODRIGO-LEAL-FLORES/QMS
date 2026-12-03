@@ -16,6 +16,11 @@
     --shadow: 0 12px 30px rgba(38, 55, 68, 0.12);
 }
 
+/* Apariencia más rectangular para tarjetas, controles y botones del sistema. */
+*:not(img):not(svg)[class*="rounded-"] {
+    border-radius: 4px !important;
+}
+
 .flatpickr-calendar {
     background: #ffffff !important;
     border: 1px solid var(--border) !important;

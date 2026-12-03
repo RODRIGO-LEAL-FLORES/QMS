@@ -266,9 +266,12 @@
 
                     <input type="text"
                            name="issue"
+                           maxlength="500"
+                           data-char-counter="issue"
                            required
                            placeholder="Describe brevemente el problema"
                            class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/30">
+                    <p class="mt-1 text-xs text-slate-500" data-char-counter-label="issue">500 caracteres restantes</p>
                 </div>
 
                 <div>
@@ -471,9 +474,12 @@
                     </label>
 
                     <textarea name="causa_raiz"
+                              maxlength="1000"
+                              data-char-counter="causa_raiz"
                               rows="4"
                               placeholder="Describe la causa raíz identificada..."
                               class="w-full resize-y rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/30"></textarea>
+                    <p class="mt-1 text-xs text-slate-500" data-char-counter-label="causa_raiz">1,000 caracteres restantes</p>
                 </div>
 
                 <!-- CHECKLIST -->
@@ -944,9 +950,12 @@
 
                     <input type="text"
                            name="issue"
+                           maxlength="500"
+                           data-char-counter="issue"
                            value="{{ r.issue }}"
                            required
                            class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/30">
+                    <p class="mt-1 text-xs text-slate-500" data-char-counter-label="issue">500 caracteres restantes</p>
                 </div>
 
                 <div>
@@ -1167,8 +1176,11 @@
                     </label>
 
                     <textarea name="causa_raiz"
+                              maxlength="1000"
+                              data-char-counter="causa_raiz"
                               rows="4"
                               class="w-full resize-y rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/30">{{ r.causa_raiz|default:'' }}</textarea>
+                    <p class="mt-1 text-xs text-slate-500" data-char-counter-label="causa_raiz">1,000 caracteres restantes</p>
                 </div>
 
                 <!-- CHECKLIST -->
@@ -1313,6 +1325,30 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
+    function activarContadoresCaracteres(form) {
+        if (!form) return;
+
+        form.querySelectorAll('[data-char-counter]').forEach(function (campo) {
+            const nombre = campo.dataset.charCounter;
+            const etiqueta = form.querySelector(
+                '[data-char-counter-label="' + nombre + '"]'
+            );
+            const maximo = Number(campo.getAttribute('maxlength'));
+
+            if (!etiqueta || !maximo) return;
+
+            function actualizar() {
+                const restantes = maximo - campo.value.length;
+                etiqueta.textContent = restantes + ' caracteres restantes';
+                etiqueta.classList.toggle('text-red-600', restantes <= 20);
+                etiqueta.classList.toggle('text-slate-500', restantes > 20);
+            }
+
+            campo.addEventListener('input', actualizar);
+            actualizar();
+        });
+    }
 
     function filtrarRegistros() {
         const input = document.getElementById('search-registro');
@@ -1623,6 +1659,7 @@ document.addEventListener('DOMContentLoaded', function () {
         );
 
     if (createForm) {
+        activarContadoresCaracteres(createForm);
         activarChecklist(
             createForm
         );
@@ -1639,6 +1676,7 @@ document.addEventListener('DOMContentLoaded', function () {
             '[id^="editModal"] form'
         )
         .forEach(function (form) {
+            activarContadoresCaracteres(form);
             activarChecklist(form);
         });
 

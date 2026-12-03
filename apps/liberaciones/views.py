@@ -9,6 +9,9 @@ from django.db.models.deletion import ProtectedError
 from django.db.models import Q
 from django.utils import timezone
 from functools import wraps
+import json
+from pathlib import Path
+from django.conf import settings
 from apps.usuarios.permissions import tiene_permiso
 
 
@@ -699,7 +702,8 @@ def maquinas_status(request):
     from django.utils import timezone
 
     search_query=request.GET.get('search','').strip()
-    maquinas=Maquina.objects.all().order_by('nombre')
+    maquinas_ocultas_ids = _leer_maquinas_ocultas()
+    maquinas=Maquina.objects.exclude(id_maquina__in=maquinas_ocultas_ids).order_by('nombre')
 
     maquinas_estado=[]
     total_liberadas=0
@@ -784,12 +788,14 @@ def maquinas_status(request):
         total_sin_plan
     )
     page_obj=Paginator(maquinas_estado,20).get_page(request.GET.get('page'))
+    maquinas_ocultas=Maquina.objects.filter(id_maquina__in=maquinas_ocultas_ids).order_by('nombre')
 
     return render(
         request,
         'liberaciones/maquinas_status.html',
         {
             'maquinas_estado':page_obj.object_list,
+            'maquinas_ocultas':maquinas_ocultas,
             'page_obj':page_obj,
             'search_query':search_query,
             'total_maquinas':total_maquinas,
@@ -801,6 +807,38 @@ def maquinas_status(request):
             'horas_data':horas_data,
         }
     )
+
+
+def _archivo_maquinas_ocultas():
+    return Path(settings.BASE_DIR) / 'maquinas_estado_ocultas.json'
+
+
+def _leer_maquinas_ocultas():
+    try:
+        ids = json.loads(_archivo_maquinas_ocultas().read_text(encoding='utf-8'))
+        return {int(machine_id) for machine_id in ids}
+    except (FileNotFoundError, json.JSONDecodeError, TypeError, ValueError):
+        return set()
+
+
+@login_required
+@requiere_acceso_liberaciones
+def cambiar_visibilidad_maquina_status(request, pk):
+    if request.method != 'POST':
+        return redirect('maquinas_status')
+
+    maquina = get_object_or_404(Maquina, id_maquina=pk)
+    ocultas = _leer_maquinas_ocultas()
+    if maquina.id_maquina in ocultas:
+        ocultas.remove(maquina.id_maquina)
+    else:
+        ocultas.add(maquina.id_maquina)
+
+    archivo = _archivo_maquinas_ocultas()
+    temporal = archivo.with_suffix('.tmp')
+    temporal.write_text(json.dumps(sorted(ocultas)), encoding='utf-8')
+    temporal.replace(archivo)
+    return redirect('maquinas_status')
 
 
 

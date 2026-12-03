@@ -2,6 +2,16 @@
 
 {% block title %}Liberaciones - VC Laminations{% endblock %}
 
+{% block styles %}
+<style>
+.qms-status-liberado {
+    background-color: #bbf7d0 !important;
+    border: 1px solid #86efac !important;
+    color: #166534 !important;
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <section class="antialiased">
     <div class="mx-auto max-w-screen-2xl px-4 lg:px-12 py-10">
@@ -119,7 +129,7 @@
 
                                 <td class="px-4 py-3">
                                     {% if registro.estatus.descripcion_status|upper == 'LIBERADO' %}
-                                    <span class="inline-flex rounded-full bg-green-600 px-3 py-1 text-xs font-bold text-white">
+                                    <span class="qms-status-liberado inline-flex rounded-full px-3 py-1 text-xs font-bold">
                                         {{ registro.estatus.descripcion_status }}
                                     </span>
                                     {% elif registro.estatus.descripcion_status|upper == 'NO LIBERADO' %}

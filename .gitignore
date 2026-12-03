@@ -8,3 +8,6 @@ insert_clientes.sql
 insert_maquinas.sql
 pos_ferreteria.sql
 BACKUP_QMS.md
+PERMISOS_DEL_SISTEMA.md
+QMS_ER.puml
+QMS_ER_CHEN.puml

@@ -93,6 +93,7 @@
                 </p>
             </div>
 
+            <div class="flex shrink-0 gap-1.5">
             <button type="button" onclick="openInfoModal(this)" title="Ver detalle"
                 data-nombre="{{ row.maquina.nombre }}"
                 data-status="{{ row.status }}"
@@ -106,6 +107,13 @@
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-600/70 bg-slate-900/80 text-slate-300 transition hover:bg-slate-800 hover:text-white">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
             </button>
+            <form method="post" action="{% url 'cambiar_visibilidad_maquina_status' row.maquina.id_maquina %}">
+                {% csrf_token %}
+                <button type="button" onclick="openConfirmModal(this, '¿Ocultar {{ row.maquina.nombre|escapejs }} del tablero para todos?', 'Confirmar acción', 'Ocultar', 'warning')" title="Ocultar máquina" aria-label="Ocultar {{ row.maquina.nombre }}" class="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-600/70 bg-slate-900/80 text-slate-300 transition hover:border-amber-400 hover:text-amber-300">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.8 10.8 0 0112 5c4.5 0 8.3 2.9 9.5 7a10.9 10.9 0 01-3.1 4.7M6.2 6.2A11 11 0 002.5 12c1.3 4.1 5.1 7 9.5 7 1.2 0 2.4-.2 3.5-.6"/></svg>
+                </button>
+            </form>
+            </div>
         </div>
 
         <div class="mt-3 flex items-center justify-between border-t border-slate-700/60 pt-2">
@@ -123,6 +131,19 @@
 {% endif %}
 
 </div>
+{% if maquinas_ocultas %}
+<details class="mt-5 rounded-xl border border-slate-700/70 bg-slate-950/80 p-4">
+    <summary class="cursor-pointer text-sm font-bold text-slate-200">Máquinas ocultas ({{ maquinas_ocultas|length }})</summary>
+    <div class="mt-3 flex flex-wrap gap-2">
+        {% for maquina in maquinas_ocultas %}
+        <form method="post" action="{% url 'cambiar_visibilidad_maquina_status' maquina.id_maquina %}">
+            {% csrf_token %}
+            <button type="button" onclick="openConfirmModal(this, '¿Mostrar {{ maquina.nombre|escapejs }} nuevamente en el tablero para todos?', 'Confirmar acción', 'Mostrar', 'success')" class="rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:border-green-500 hover:text-green-300">Mostrar {{ maquina.nombre }}</button>
+        </form>
+        {% endfor %}
+    </div>
+</details>
+{% endif %}
 </section>
 {% include 'components/pagination.html' %}
 {% endblock %}

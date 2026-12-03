@@ -17,7 +17,7 @@ class Prioridad(models.Model):
     
     class Meta:db_table = 'prioridades'
     def __str__(self):
-        return self.color
+        return self.Prioridad
 
 
 # ============================================================

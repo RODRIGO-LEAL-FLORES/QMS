@@ -39,6 +39,7 @@ urlpatterns = [
     
     path('estatus/', views.estatus_liberaciones, name='estatus_liberaciones'),
     path('estado-maquinas/', views.maquinas_status, name='maquinas_status'),
+    path('estado-maquinas/visibilidad/<int:pk>/', views.cambiar_visibilidad_maquina_status, name='cambiar_visibilidad_maquina_status'),
     path('estatus/crear/', views.estatus_liberacion_crear, name='estatus_liberacion_crear'),
     path('estatus/editar/<int:pk>/', views.estatus_liberacion_editar, name='estatus_liberacion_editar'),
     path('estatus/eliminar/<int:pk>/', views.estatus_liberacion_eliminar, name='estatus_liberacion_eliminar'),

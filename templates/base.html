@@ -28,7 +28,7 @@
         }
     </script>
 
-    <link rel="stylesheet" href="{% static 'css/qms-base.css' %}?v=8">
+    <link rel="stylesheet" href="{% static 'css/qms-base.css' %}?v=9">
 
     {% block styles %}{% endblock %}
 </head>
@@ -167,11 +167,19 @@
 <div id="confirmModal"
      class="hidden fixed inset-0 z-[10000] items-center justify-center bg-black/5 px-4">
 
+    <style>
+        #confirmModalCancelButton { background:#f8fafc !important; color:#1e293b !important; border:1px solid #cbd5e1 !important; }
+        #confirmModalConfirmButton { color:#fff !important; }
+        #confirmModalConfirmButton[data-tone="danger"] { background:#dc2626 !important; }
+        #confirmModalConfirmButton[data-tone="warning"] { background:#d97706 !important; }
+        #confirmModalConfirmButton[data-tone="success"] { background:#059669 !important; }
+    </style>
+
     <div class="w-full max-w-md rounded-[2rem] bg-[#020f14]/95 border border-slate-700/70 shadow-2xl shadow-black/60 p-6">
 
         <div class="flex items-start gap-4">
 
-            <div class="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center flex-shrink-0">
+            <div id="confirmModalIcon" class="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center flex-shrink-0">
                 <svg xmlns="http://www.w3.org/2000/svg"
                      class="w-6 h-6"
                      fill="none"
@@ -185,7 +193,7 @@
             </div>
 
             <div class="flex-1">
-                <h2 class="text-lg font-black text-white tracking-wide">
+                <h2 id="confirmModalTitle" class="text-lg font-black text-white tracking-wide">
                     Confirmar eliminación
                 </h2>
 
@@ -199,13 +207,13 @@
 
         <div class="mt-7 flex justify-end gap-3">
 
-            <button type="button"
+            <button id="confirmModalCancelButton" type="button"
                     onclick="closeConfirmModal()"
                     class="px-5 py-2.5 rounded-xl border border-slate-700 bg-slate-950/70 text-slate-300 text-sm font-bold hover:bg-slate-900 hover:text-white transition">
                 Cancelar
             </button>
 
-            <button type="button"
+            <button id="confirmModalConfirmButton" type="button"
                     onclick="confirmModalAction()"
                     class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 shadow-lg shadow-red-950/30 transition">
 
@@ -220,7 +228,7 @@
                           d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
                 </svg>
 
-                Eliminar
+                <span id="confirmModalActionLabel">Eliminar</span>
             </button>
 
         </div>
@@ -234,41 +242,75 @@
         const line1 = document.getElementById('line1');
         const line2 = document.getElementById('line2');
 
-        function toggleMenu() {
-            const isOpen = !sideMenu.classList.contains('translate-x-full');
+        const menuSupportsHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+        let menuIsPinned = false;
+        let menuCloseTimer = null;
 
-            if (isOpen) {
-                sideMenu.classList.add('translate-x-full');
-                menuBackdrop.classList.add('opacity-0');
+        function showMenu(pin = false) {
+            if (!sideMenu || !menuBackdrop) return;
+            clearTimeout(menuCloseTimer);
+            if (pin) menuIsPinned = true;
 
-                setTimeout(() => {
-                    menuBackdrop.classList.add('hidden');
-                }, 300);
+            sideMenu.classList.remove('translate-x-full');
+            line1?.classList.add('rotate-45', 'translate-y-[3px]');
+            line2?.classList.add('-rotate-45', '-translate-y-[3px]');
 
-                line1.classList.remove('rotate-45', 'translate-y-[3px]');
-                line2.classList.remove('-rotate-45', '-translate-y-[3px]');
-            } else {
+            if (menuIsPinned) {
                 menuBackdrop.classList.remove('hidden');
-
-                setTimeout(() => {
-                    menuBackdrop.classList.remove('opacity-0');
-                }, 10);
-
-                sideMenu.classList.remove('translate-x-full');
-                line1.classList.add('rotate-45', 'translate-y-[3px]');
-                line2.classList.add('-rotate-45', '-translate-y-[3px]');
+                setTimeout(() => menuBackdrop.classList.remove('opacity-0'), 10);
+            } else {
+                menuBackdrop.classList.add('hidden', 'opacity-0');
             }
         }
 
-        menuBtn?.addEventListener('click', toggleMenu);
-        menuBackdrop?.addEventListener('click', toggleMenu);
+        function closeMenu(force = false) {
+            if (menuIsPinned && !force) return;
+            menuIsPinned = false;
+            sideMenu?.classList.add('translate-x-full');
+            menuBackdrop?.classList.add('opacity-0');
+            line1?.classList.remove('rotate-45', 'translate-y-[3px]');
+            line2?.classList.remove('-rotate-45', '-translate-y-[3px]');
+
+            setTimeout(() => {
+                if (!menuIsPinned && sideMenu?.classList.contains('translate-x-full')) {
+                    menuBackdrop?.classList.add('hidden');
+                }
+            }, 300);
+        }
+
+        function scheduleMenuClose() {
+            if (!menuSupportsHover || menuIsPinned) return;
+            clearTimeout(menuCloseTimer);
+            menuCloseTimer = setTimeout(() => {
+                if (!menuBtn?.matches(':hover') && !sideMenu?.matches(':hover')) closeMenu();
+            }, 180);
+        }
+
+        menuBtn?.addEventListener('click', () => {
+            if (menuIsPinned) closeMenu(true);
+            else showMenu(true);
+        });
+        menuBackdrop?.addEventListener('click', () => closeMenu(true));
+
+        if (menuSupportsHover) {
+            menuBtn?.addEventListener('mouseenter', () => {
+                if (!menuIsPinned) showMenu();
+            });
+            menuBtn?.addEventListener('mouseleave', scheduleMenuClose);
+            sideMenu?.addEventListener('mouseleave', scheduleMenuClose);
+            sideMenu?.addEventListener('mouseenter', () => clearTimeout(menuCloseTimer));
+        }
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closeMenu(true);
+        });
     </script>
 
     <!-- Modal general -->
     <script>
         let formToSubmit = null;
 
-        function openConfirmModal(button, message) {
+        function openConfirmModal(button, message, title = 'Confirmar eliminación', actionLabel = 'Eliminar', tone = 'danger') {
             formToSubmit = button.closest('form');
 
             if (!formToSubmit) {
@@ -277,6 +319,26 @@
             }
 
             document.getElementById('confirmModalMessage').textContent = message;
+            document.getElementById('confirmModalTitle').textContent = title;
+            document.getElementById('confirmModalActionLabel').textContent = actionLabel;
+
+            const confirmButton = document.getElementById('confirmModalConfirmButton');
+            const confirmIcon = document.getElementById('confirmModalIcon');
+            confirmButton.dataset.tone = tone;
+            confirmButton.classList.remove('bg-red-600', 'hover:bg-red-700', 'shadow-red-950/30', 'bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-950/30', 'bg-emerald-600', 'hover:bg-emerald-700', 'shadow-emerald-950/30');
+            confirmIcon.classList.remove('bg-red-500/10', 'border-red-500/20', 'text-red-400', 'bg-amber-500/10', 'border-amber-500/20', 'text-amber-400', 'bg-emerald-500/10', 'border-emerald-500/20', 'text-emerald-400');
+            const toneClasses = tone === 'warning'
+                ? ['bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-950/30']
+                : tone === 'success'
+                    ? ['bg-emerald-600', 'hover:bg-emerald-700', 'shadow-emerald-950/30']
+                    : ['bg-red-600', 'hover:bg-red-700', 'shadow-red-950/30'];
+            const iconToneClasses = tone === 'warning'
+                ? ['bg-amber-500/10', 'border-amber-500/20', 'text-amber-400']
+                : tone === 'success'
+                    ? ['bg-emerald-500/10', 'border-emerald-500/20', 'text-emerald-400']
+                    : ['bg-red-500/10', 'border-red-500/20', 'text-red-400'];
+            confirmButton.classList.add(...toneClasses);
+            confirmIcon.classList.add(...iconToneClasses);
 
             const modal = document.getElementById('confirmModal');
             modal.classList.remove('hidden');
