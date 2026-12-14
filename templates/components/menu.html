@@ -5,6 +5,20 @@
     <header id="app-header" class="w-full bg-brandDark/70 backdrop-blur-md sticky top-0 z-40 relative"> 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
 
+            <button id="menu-btn"
+                    type="button"
+                    class="flex items-center gap-3 text-white hover:text-slate-300 transition-colors group focus:outline-none relative z-50">
+
+                <div class="flex flex-col gap-1 w-6">
+                    <span id="line1" class="h-0.5 w-full bg-white transition-all duration-300"></span>
+                    <span id="line2" class="h-0.5 w-full bg-white transition-all duration-300"></span>
+                </div>
+
+                <span class="text-xs font-bold tracking-widest uppercase hidden sm:inline">
+                    Menú
+                </span>
+            </button>
+
             <a href="{% url 'index' %}"
                class="flex items-center gap-3 group transition-transform duration-200 active:scale-95">
 
@@ -23,20 +37,6 @@
                 </div>
             </a>
 
-            <button id="menu-btn"
-                    type="button"
-                    class="flex items-center gap-3 text-white hover:text-slate-300 transition-colors group focus:outline-none relative z-50">
-
-                <span class="text-xs font-bold tracking-widest uppercase hidden sm:inline">
-                    Menú
-                </span>
-
-                <div class="flex flex-col gap-1 w-6">
-                    <span id="line1" class="h-0.5 w-full bg-white transition-all duration-300"></span>
-                    <span id="line2" class="h-0.5 w-full bg-white transition-all duration-300"></span>
-                </div>
-            </button>
-
         </div>
     </header>
 
@@ -44,11 +44,23 @@
     <!-- MENÚ LATERAL -->
     <!-- ===================================================== -->
     <div id="side-menu"
-         class="fixed inset-y-0 right-0 w-full sm:w-80 bg-[#020e14]/95 backdrop-blur-lg border-l border-slate-800/50 z-40 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col justify-between shadow-2xl shadow-black overflow-y-auto">
+         class="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] -translate-x-full transform flex-col justify-between overflow-y-auto border-r border-slate-800/50 bg-[#171724]/[.98] shadow-2xl shadow-black backdrop-blur-lg transition-transform duration-300 ease-in-out">
 
-        <div class="pt-32 px-8 flex flex-col gap-5 pb-10">
+        <div class="flex flex-col gap-3 px-3 pb-10 pt-6">
+            <label for="menu-search" class="sr-only">Buscar en el menú</label>
+            <div class="relative">
+                <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" stroke-width="2"/>
+                    <path stroke-linecap="round" stroke-width="2" d="m16 16 4 4"/>
+                </svg>
+                <input id="menu-search"
+                       type="search"
+                       placeholder="Buscar en menú"
+                       autocomplete="off"
+                       class="w-full rounded-xl border border-slate-700/50 bg-[#292936] py-2.5 pl-10 pr-3 text-sm text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400/20">
+            </div>
 
-            <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2">
+            <p class="px-2 pt-2 text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2">
                 Navegación
             </p>
 
@@ -113,10 +125,137 @@
             </a>
             {% endif %}
 
-            <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2 pt-2">
+            <p class="px-2 pt-2 text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2">
                 Módulos
             </p>
+            <style>
+                .menu-subitem {
+                    display: block;
+                    border-radius: 0.5rem;
+                    padding: 0.375rem 0.75rem;
+                    color: #94a3b8;
+                    font-size: 0.875rem;
+                    transition: color 150ms ease, background-color 150ms ease;
+                }
+                .menu-subitem:hover {
+                    color: #6ee7b7;
+                    background: rgba(255, 255, 255, 0.05);
+                }
+            </style>
 
+            {% if perms.reclamaciones.view_reclamacion %}
+            <details class="group" data-menu-group {% if '/reclamaciones/' in request.path %}open{% endif %}>
+                <summary class="flex cursor-pointer list-none items-center justify-between py-2 text-base font-bold text-white hover:text-emerald-400">
+                    Reclamaciones <span class="text-slate-500 transition-transform group-open:rotate-180">⌄</span>
+                </summary>
+                <div class="ml-2 flex flex-col gap-1 border-l border-slate-700 pl-4">
+                    <a href="{% url 'reclamaciones' %}" class="menu-subitem">Inicio del módulo</a>
+                    {% if perms.reclamaciones.add_reclamacion or perms.reclamaciones.change_reclamacion %}<a href="{% url 'reclamaciones_section' 'nuevo' %}" class="menu-subitem">Alta de reclamación</a>{% endif %}
+                    {% if perms.reclamaciones.view_reportes %}<a href="{% url 'reclamaciones_reportes' %}" class="menu-subitem">Reportes</a>{% endif %}
+                    {% if perms.reclamaciones.view_categoria %}<a href="{% url 'reclamaciones_section' 'categorias' %}" class="menu-subitem">Categorías</a>{% endif %}
+                    {% if perms.reclamaciones.view_defecto %}<a href="{% url 'reclamaciones_section' 'defectos' %}" class="menu-subitem">Defectos</a>{% endif %}
+                    {% if perms.reclamaciones.view_ocurrencia %}<a href="{% url 'reclamaciones_section' 'ocurrencias' %}" class="menu-subitem">Ocurrencias</a>{% endif %}
+                    {% if perms.reclamaciones.view_estatusreclamacion %}<a href="{% url 'reclamaciones_section' 'estatus' %}" class="menu-subitem">Estatus</a>{% endif %}
+                    {% if perms.clientes.view_cliente %}<a href="{% url 'reclamaciones_section' 'clientes' %}" class="menu-subitem">Clientes</a>{% endif %}
+                </div>
+            </details>
+            {% endif %}
+
+            {% if perms.reclamaciones_internas.view_reclamacioninterna %}
+            <details class="group" data-menu-group {% if '/reclamaciones-internas/' in request.path %}open{% endif %}>
+                <summary class="flex cursor-pointer list-none items-center justify-between py-2 text-base font-bold text-white hover:text-emerald-400">
+                    Reclamaciones internas <span class="text-slate-500 transition-transform group-open:rotate-180">⌄</span>
+                </summary>
+                <div class="ml-2 flex flex-col gap-1 border-l border-slate-700 pl-4">
+                    <a href="{% url 'reclamaciones_int' %}" class="menu-subitem">Inicio del módulo</a>
+                    {% if perms.reclamaciones_internas.add_reclamacioninterna %}<a href="{% url 'reclamaciones_internas_create' %}" class="menu-subitem">Alta de reclamación</a>{% endif %}
+                    <a href="{% url 'seguimiento_reclamaciones_internas' %}" class="menu-subitem">Seguimiento</a>
+                    {% if perms.reclamaciones_internas.close_reclamacioninterna %}<a href="{% url 'reclamaciones_por_cerrar' %}" class="menu-subitem">Validación y cierre</a>{% endif %}
+                    {% if perms.reclamaciones_internas.view_reportes %}<a href="{% url 'reportes_reclamaciones_internas' %}" class="menu-subitem">Reportes</a>{% endif %}
+                    {% if perms.reclamaciones_internas.view_prioridad %}<a href="{% url 'prioridades' %}" class="menu-subitem">Prioridades</a>{% endif %}
+                    {% if perms.areas.view_area %}<a href="{% url 'areas' %}" class="menu-subitem">Áreas</a>{% endif %}
+                    {% if perms.reclamaciones_internas.view_estatusreclamacioninterna %}<a href="{% url 'estatus_reclamaciones_internas' %}" class="menu-subitem">Estatus</a>{% endif %}
+                </div>
+            </details>
+            {% endif %}
+
+            {% if perms.scrap.view_scrap %}
+            <details class="group" data-menu-group {% if '/scrap/' in request.path %}open{% endif %}>
+                <summary class="flex cursor-pointer list-none items-center justify-between py-2 text-base font-bold text-white hover:text-emerald-400">
+                    Control de Scrap <span class="text-slate-500 transition-transform group-open:rotate-180">⌄</span>
+                </summary>
+                <div class="ml-2 flex flex-col gap-1 border-l border-slate-700 pl-4">
+                    <a href="{% url 'scrap' %}" class="menu-subitem">Inicio del módulo</a>
+                    {% if perms.scrap.add_scrap %}<a href="{% url 'scrap_section' section='nuevo' %}" class="menu-subitem">Generar registro</a>{% endif %}
+                    {% if perms.scrap.view_produccion_scrap %}<a href="{% url 'produccion_scrap' %}" class="menu-subitem">Registros de producción</a>{% endif %}
+                    <a href="{% url 'scrap_reportes' %}" class="menu-subitem">Reportes</a>
+                    {% if perms.liberaciones.view_maquina %}<a href="{% url 'scrap_section' section='maquinas' %}" class="menu-subitem">Máquinas</a>{% endif %}
+                    {% if perms.scrap.view_operador %}<a href="{% url 'scrap_section' section='operadores' %}" class="menu-subitem">Operadores</a>{% endif %}
+                    {% if perms.liberaciones.view_tipolaminacion and perms.scrap.change_scrap %}<a href="{% url 'scrap_section' section='tipos_laminacion' %}" class="menu-subitem">Tipos de laminación</a>{% endif %}
+                    {% if perms.scrap.view_turno %}<a href="{% url 'scrap_section' section='turnos' %}" class="menu-subitem">Turnos</a>{% endif %}
+                    {% if perms.scrap.view_defectoscrap %}<a href="{% url 'scrap_section' section='defectos' %}" class="menu-subitem">Defectos</a>{% endif %}
+                    {% if perms.scrap.view_clasificacionscrap %}<a href="{% url 'scrap_section' section='clasificaciones' %}" class="menu-subitem">Clasificaciones</a>{% endif %}
+                    {% if perms.scrap.view_supervisor %}<a href="{% url 'scrap_section' section='supervisores' %}" class="menu-subitem">Supervisores</a>{% endif %}
+                    {% if perms.clientes.view_cliente %}<a href="{% url 'scrap_section' section='clientes' %}" class="menu-subitem">Clientes</a>{% endif %}
+                    {% if perms.scrap.view_tipoacero %}<a href="{% url 'scrap_section' section='tipos_acero' %}" class="menu-subitem">Tipos de acero</a>{% endif %}
+                    {% if perms.scrap.view_tipopieza %}<a href="{% url 'scrap_section' section='tipos_pieza' %}" class="menu-subitem">Tipos de pieza</a>{% endif %}
+                </div>
+            </details>
+            {% endif %}
+
+            {% if perms.liberaciones.view_liberacion or perms.liberaciones.view_maquina or perms.liberaciones.view_tipolaminacion or perms.liberaciones.view_estatusliberacion or perms.liberaciones.view_tira_liberacion %}
+            <details class="group" data-menu-group {% if '/liberaciones/' in request.path %}open{% endif %}>
+                <summary class="flex cursor-pointer list-none items-center justify-between py-2 text-base font-bold text-white hover:text-emerald-400">
+                    Liberaciones <span class="text-slate-500 transition-transform group-open:rotate-180">⌄</span>
+                </summary>
+                <div class="ml-2 flex flex-col gap-1 border-l border-slate-700 pl-4">
+                    <a href="{% url 'liberaciones' %}" class="menu-subitem">Inicio del módulo</a>
+                    {% if perms.liberaciones.view_liberacion %}<a href="{% url 'generar_liberacion' %}" class="menu-subitem">Generar liberación</a>{% endif %}
+                    {% if perms.clientes.view_cliente %}<a href="{% url 'clientes_liberaciones' %}" class="menu-subitem">Clientes</a>{% endif %}
+                    {% if perms.liberaciones.view_maquina %}<a href="{% url 'maquinas_liberaciones' %}" class="menu-subitem">Máquinas</a>{% endif %}
+                    {% if perms.liberaciones.view_tipolaminacion %}<a href="{% url 'tipos_laminacion' %}" class="menu-subitem">Tipos de laminación</a>{% endif %}
+                    {% if perms.liberaciones.view_estatusliberacion %}<a href="{% url 'estatus_liberaciones' %}" class="menu-subitem">Estatus</a>{% endif %}
+                    {% if perms.liberaciones.view_tira_liberacion %}<a href="{% url 'tiras_liberadas' %}" class="menu-subitem">Tiras liberadas</a>{% endif %}
+                    {% if perms.liberaciones.view_maquina %}<a href="{% url 'maquinas_status' %}" class="menu-subitem">Estado de máquinas</a>{% endif %}
+                </div>
+            </details>
+            {% endif %}
+
+            {% if perms.tarj_viajeras.view_tarjetaviajera %}
+            <details class="group" data-menu-group {% if '/tarj-viajeras/' in request.path %}open{% endif %}>
+                <summary class="flex cursor-pointer list-none items-center justify-between py-2 text-base font-bold text-white hover:text-amber-400">
+                    Tarjetas viajeras <span class="text-slate-500 transition-transform group-open:rotate-180">⌄</span>
+                </summary>
+                <div class="ml-2 flex flex-col gap-1 border-l border-slate-700 pl-4">
+                    <a href="{% url 'tarj_viajeras' %}" class="menu-subitem">Inicio del módulo</a>
+                    {% if perms.tarj_viajeras.view_produccion %}<a href="{% url 'produccion' %}" class="menu-subitem">Producción</a>{% endif %}
+                    <a href="{% url 'tarjetas_viajeras' %}" class="menu-subitem">Tarjetas</a>
+                    {% if perms.tarj_viajeras.print_tarjetaviajera %}<a href="{% url 'tarjetas_viajeras_imprimir' %}" class="menu-subitem">Imprimir tarjetas</a>{% endif %}
+                    <a href="{% url 'tarj_viajeras_excel' %}" class="menu-subitem">Reportes</a>
+                    {% if perms.tarj_viajeras.view_configuracionpiezasalambre %}<a href="{% url 'configuracion_piezas_alambre' %}" class="menu-subitem">Piezas por alambre</a>{% endif %}
+                    {% if perms.tarj_viajeras.view_espesor %}<a href="{% url 'espesores' %}" class="menu-subitem">Espesores</a>{% endif %}
+                    {% if perms.tarj_viajeras.view_numeropartecliente %}<a href="{% url 'numero_parte_cliente' %}" class="menu-subitem">Números de parte</a>{% endif %}
+                    {% if perms.tarj_viajeras.view_statustar %}<a href="{% url 'status_tarjeta' %}" class="menu-subitem">Estatus de tarjeta</a>{% endif %}
+                    {% if perms.scrap.view_tipoacero %}<a href="{% url 'tarj_tipo_acero' %}" class="menu-subitem">Tipos de acero</a>{% endif %}
+                    {% if perms.liberaciones.view_tipolaminacion %}<a href="{% url 'tarj_tipo_laminacion' %}" class="menu-subitem">Tipos de laminación</a>{% endif %}
+                    {% if perms.tarj_viajeras.change_tarjetaviajera %}<a href="{% url 'procesos_tarjeta' %}" class="menu-subitem">Procesos</a>{% endif %}
+                </div>
+            </details>
+            {% endif %}
+
+            {% if perms.usuarios.view_usuario %}
+            <details class="group" data-menu-group {% if '/usuarios/' in request.path %}open{% endif %}>
+                <summary class="flex cursor-pointer list-none items-center justify-between py-2 text-base font-bold text-white hover:text-emerald-400">
+                    Usuarios y roles <span class="text-slate-500 transition-transform group-open:rotate-180">⌄</span>
+                </summary>
+                <div class="ml-2 flex flex-col gap-1 border-l border-slate-700 pl-4">
+                    <a href="{% url 'usuarios' %}" class="menu-subitem">Usuarios</a>
+                    {% if user.is_superuser %}<a href="{% url 'admin:index' %}" class="menu-subitem">Administración de roles</a>{% endif %}
+                </div>
+            </details>
+            {% endif %}
+
+            {% comment %}
             {% if perms.reclamaciones.view_reclamacion %}
             <a href="{% url 'reclamaciones' %}"
                class="text-base font-bold tracking-wide text-white hover:text-emerald-400 transition-colors flex items-center gap-3 group py-1.5">
@@ -230,6 +369,8 @@
                 <span>Usuarios & Roles</span>
             </a>
             {% endif %}
+
+            {% endcomment %}
 
             <a href="{% url 'logout' %}"
                class="text-xl font-bold tracking-wide text-red-500 hover:text-red-400 transition-colors flex items-center justify-between group py-2 mt-6 border-t border-slate-800/50 pt-6">

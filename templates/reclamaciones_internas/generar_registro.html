@@ -60,8 +60,9 @@
                             <thead class="bg-[#03121b]/90 text-xs uppercase tracking-[0.2em] text-slate-500">
                                 <tr>
                                     <th class="px-6 py-4">Folio</th>
+                                    <th class="px-6 py-4">Defecto</th>
                                     <th class="px-6 py-4">Prioridad</th>
-                                    <th class="px-6 py-4">Área</th>
+                                    <th class="px-6 py-4">Responsable</th>
                                     <th class="px-6 py-4">Estatus</th>
                                     <th class="px-6 py-4">Emisión</th>
                                     <th class="px-6 py-4">Compromiso</th>
@@ -78,6 +79,14 @@
                                     </td>
 
                                     <td class="px-6 py-4 text-slate-200">
+                                        {% if item.defecto %}
+                                            {{ item.defecto.descripcion }}
+                                        {% else %}
+                                            N/A
+                                        {% endif %}
+                                    </td>
+
+                                    <td class="px-6 py-4 text-slate-200">
                                         {% if item.prioridad %}
                                             {{ item.prioridad.Prioridad }}
                                         {% else %}
@@ -86,7 +95,9 @@
                                     </td>
 
                                     <td class="px-6 py-4 text-slate-200">
-                                        {% if item.area_responsable %}
+                                        {% if item.responsable %}
+                                            {{ item.responsable.nombre|default:item.responsable.username }}
+                                        {% elif item.area_responsable %}
                                             {{ item.area_responsable.nombre }}
                                         {% else %}
                                             N/A
@@ -122,20 +133,20 @@
                                             <button type="button"
                                                     onclick="openReclamacionModal(this)"
                                                     data-folio="{{ item.id_folio }}"
+                                                    data-defecto="{% if item.defecto %}{{ item.defecto.descripcion|escapejs }}{% else %}N/A{% endif %}"
                                                     data-prioridad="{% if item.prioridad %}{{ item.prioridad.Prioridad|escapejs }}{% else %}N/A{% endif %}"
-                                                    data-area="{% if item.area_responsable %}{{ item.area_responsable.nombre|escapejs }}{% else %}N/A{% endif %}"
+                                                    data-responsable="{% if item.responsable %}{{ item.responsable.nombre|default:item.responsable.username|escapejs }}{% elif item.area_responsable %}{{ item.area_responsable.nombre|escapejs }}{% else %}N/A{% endif %}"
                                                     data-emisor="{{ item.emisor|default:'N/A'|escapejs }}"
                                                     data-estatus="{% if item.estatus %}{{ item.estatus.descripcion|escapejs }}{% else %}N/A{% endif %}"
                                                     data-fecha-emision="{{ item.fecha_emision|date:'d/m/Y' }}"
                                                     data-fecha-compromiso="{% if item.fecha_compromiso %}{{ item.fecha_compromiso|date:'d/m/Y' }}{% else %}—{% endif %}"
                                                     data-fecha-cierre="{% if item.fecha_cierre %}{{ item.fecha_cierre|date:'d/m/Y' }}{% else %}—{% endif %}"
                                                     data-dias-retraso="{{ item.dias_retraso_calculado }}"
-                                                    data-problematica="{{ item.problematica|default:'Sin problemática registrada.'|escapejs }}"
-                                                    data-accion-correctiva="{{ item.accion_correctiva|default:'Sin acción correctiva registrada.'|escapejs }}"
-                                                    data-evidencia="{{ item.evidencia_resolucion|default:'Sin evidencia registrada.'|escapejs }}"
-                                                    title="Ver"
+                                                    data-ayuda-visual="{% if item.ayuda_visual_pdf %}{{ item.ayuda_visual_pdf.url }}{% endif %}"
+                                                    data-formato-8d="{% if item.formato_8d %}{{ item.formato_8d.url }}{% endif %}"
+                                                    title="Ver reclamación #{{ item.id_folio }}"
                                                     aria-label="Ver reclamación"
-                                                    class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-700 text-white hover:bg-slate-600 transition">
+                                                    class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-300 bg-slate-200 text-slate-800 shadow-sm hover:bg-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-400 transition">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/>
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -146,9 +157,9 @@
                                             <button type="button"
                                                     onclick="openEditModal(this)"
                                                     data-folio="{{ item.id_folio }}"
+                                                    data-defecto-id="{{ item.defecto_id|default:'' }}"
                                                     data-prioridad-id="{{ item.prioridad_id|default:'' }}"
-                                                    data-area-id="{{ item.area_responsable_id|default:'' }}"
-                                                    data-problematica="{{ item.problematica|default:''|escapejs }}"
+                                                    data-responsable-id="{{ item.responsable_id|default:'' }}"
                                                     title="Editar"
                                                     aria-label="Editar reclamación"
                                                     class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-blue-600 text-white hover:bg-blue-700 transition">
@@ -180,7 +191,7 @@
 
                                 {% empty %}
                                 <tr class="bg-[#020f14]/80">
-                                    <td colspan="7" class="px-6 py-12 text-center text-slate-500">
+                                    <td colspan="8" class="px-6 py-12 text-center text-slate-500">
                                         No hay reclamaciones internas registradas.
                                     </td>
                                 </tr>
@@ -251,6 +262,11 @@
         <div class="grid gap-4 sm:grid-cols-2">
 
             <div class="rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
+                <p class="text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1">Defecto</p>
+                <p id="vr-defecto" class="text-white font-semibold">—</p>
+            </div>
+
+            <div class="rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
                 <p class="text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1">Prioridad</p>
                 <p id="vr-prioridad" class="text-white font-semibold">—</p>
             </div>
@@ -261,8 +277,8 @@
             </div>
 
             <div class="rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
-                <p class="text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1">Área responsable</p>
-                <p id="vr-area" class="text-white font-semibold">—</p>
+                <p class="text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1">Responsable</p>
+                <p id="vr-responsable" class="text-white font-semibold">—</p>
             </div>
 
             <div class="rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
@@ -304,19 +320,9 @@
 
         </div>
 
-        <div class="mt-6">
-            <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2 mb-3">Problemática</p>
-            <p id="vr-problematica" class="text-slate-300 text-sm whitespace-pre-line leading-relaxed">—</p>
-        </div>
-
-        <div class="mt-6">
-            <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2 mb-3">Acción correctiva</p>
-            <p id="vr-accion" class="text-slate-300 text-sm whitespace-pre-line leading-relaxed">—</p>
-        </div>
-
-        <div class="mt-6">
-            <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2 mb-3">Evidencia de resolución</p>
-            <p id="vr-evidencia" class="text-slate-300 text-sm whitespace-pre-line leading-relaxed">—</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+            <a id="vr-ayuda-visual" href="#" target="_blank" rel="noopener" class="hidden rounded-full border border-red-500/50 px-4 py-2 text-sm text-red-300">Ver alerta de calidad PDF</a>
+            <a id="vr-formato-8d" href="#" download class="hidden rounded-full border border-emerald-500/50 px-4 py-2 text-sm text-emerald-300">Descargar Excel 8D</a>
         </div>
 
         <div class="mt-8 flex justify-end border-t border-slate-800/60 pt-6">
@@ -349,17 +355,29 @@
 
         </div>
 
-        <form method="POST" action="{% url 'reclamaciones_internas_create' %}" class="space-y-6">
+        <form method="POST" action="{% url 'reclamaciones_internas_create' %}" enctype="multipart/form-data" class="space-y-6">
             {% csrf_token %}
 
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-4 sm:grid-cols-3">
 
                 <div>
                     <label class="block mb-2 text-sm font-medium text-slate-400">
-                        Fecha de emisión
+                        Fecha de emisión <span class="text-red-400">*</span>
                     </label>
 
-                    <input type="text" disabled value="{{ today|date:'d/m/Y' }}" class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-slate-300">
+                    <input type="date" name="fecha_emision" lang="es-MX" required value="{{ today|date:'Y-m-d' }}" class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-slate-300 [color-scheme:light]">
+                </div>
+
+                <div>
+                    <label class="block mb-2 text-sm font-medium text-slate-400">
+                        Defecto <span class="text-red-400">*</span>
+                    </label>
+                    <select name="id_defecto" required class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/20">
+                        <option value="">Seleccione un defecto</option>
+                        {% for defecto in defectos %}
+                        <option value="{{ defecto.id_defecto }}">{{ defecto.descripcion }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
 
                 <div>
@@ -386,17 +404,19 @@
 
                 <div>
                     <label class="block mb-2 text-sm font-medium text-slate-400">
-                        Área responsable <span class="text-red-400">*</span>
+                        Responsable <span class="text-red-400">*</span>
                     </label>
 
-                    <select name="id_area_responsable" required class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/20">
+                    <select name="id_responsable" required class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/20">
 
-                        <option value="">Seleccione un área</option>
+                        <option value="">Seleccione una persona responsable</option>
 
-                        {% for area in areas %}
-                        <option value="{{ area.id_area }}">
-                            {{ area.nombre }}
+                        {% for responsable in responsables %}
+                        <option value="{{ responsable.id }}">
+                            {{ responsable.nombre|default:responsable.username }}{% if responsable.area %} — {{ responsable.area.nombre }}{% endif %}
                         </option>
+                        {% empty %}
+                        <option value="" disabled>No hay usuarios con permiso y correo disponibles</option>
                         {% endfor %}
 
                     </select>
@@ -412,12 +432,24 @@
 
             </div>
 
-            <div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
                 <label class="block mb-2 text-sm font-medium text-slate-400">
-                    Problemática <span class="text-red-400">*</span>
+                Alerta de calidad (PDF) <span class="text-red-400">*</span>
                 </label>
 
-                <textarea name="problematica" rows="4" required placeholder="Describe la problemática..." class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white placeholder:text-slate-500 focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/20"></textarea>
+                <input type="file" name="ayuda_visual_pdf" required accept=".pdf,application/pdf" class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-slate-300 file:mr-4 file:rounded-full file:border-0 file:bg-red-600 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white">
+                <p class="mt-2 text-xs text-slate-500">PDF de máximo 10 MB.</p>
+                </div>
+
+                <div>
+                <label class="block mb-2 text-sm font-medium text-slate-400">
+                    Formato 8D (Excel) <span class="text-red-400">*</span>
+                </label>
+
+                <input type="file" name="formato_8d" required accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-slate-300 file:mr-4 file:rounded-full file:border-0 file:bg-emerald-600 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white">
+                <p class="mt-2 text-xs text-slate-500">Excel de máximo 10 MB; el responsable completará este mismo archivo.</p>
+                </div>
             </div>
 
             <div class="flex justify-end gap-3 border-t border-slate-800/60 pt-6">
@@ -461,7 +493,19 @@
         <form id="er-form" method="POST" action="#" class="space-y-6">
             {% csrf_token %}
 
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-4 sm:grid-cols-3">
+
+                <div>
+                    <label class="block mb-2 text-sm font-medium text-slate-400">
+                        Defecto <span class="text-red-400">*</span>
+                    </label>
+                    <select id="er-defecto" name="id_defecto" required class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/20">
+                        <option value="">Seleccione un defecto</option>
+                        {% for defecto in defectos %}
+                        <option value="{{ defecto.id_defecto }}">{{ defecto.descripcion }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
 
                 <div>
                     <label class="block mb-2 text-sm font-medium text-slate-400">
@@ -483,30 +527,24 @@
 
                 <div>
                     <label class="block mb-2 text-sm font-medium text-slate-400">
-                        Área responsable <span class="text-red-400">*</span>
+                        Responsable <span class="text-red-400">*</span>
                     </label>
 
-                    <select id="er-area" name="id_area_responsable" required class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/20">
+                    <select id="er-responsable" name="id_responsable" required class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/20">
 
-                        <option value="">Seleccione un área</option>
+                        <option value="">Seleccione una persona responsable</option>
 
-                        {% for area in areas %}
-                        <option value="{{ area.id_area }}">
-                            {{ area.nombre }}
+                        {% for responsable in responsables %}
+                        <option value="{{ responsable.id }}">
+                            {{ responsable.nombre|default:responsable.username }}{% if responsable.area %} — {{ responsable.area.nombre }}{% endif %}
                         </option>
+                        {% empty %}
+                        <option value="" disabled>No hay usuarios con permiso y correo disponibles</option>
                         {% endfor %}
 
                     </select>
                 </div>
 
-            </div>
-
-            <div>
-                <label class="block mb-2 text-sm font-medium text-slate-400">
-                    Problemática <span class="text-red-400">*</span>
-                </label>
-
-                <textarea id="er-problematica" name="problematica" rows="4" required class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white placeholder:text-slate-500 focus:border-brandGreen focus:outline-none focus:ring-2 focus:ring-brandGreen/20"></textarea>
             </div>
 
             <div class="flex justify-end gap-3 border-t border-slate-800/60 pt-6">
@@ -533,25 +571,29 @@
 <script>
 function openReclamacionModal(btn) {
     document.getElementById('vr-folio').textContent = '#' + btn.dataset.folio;
+    document.getElementById('vr-defecto').textContent = btn.dataset.defecto;
     document.getElementById('vr-prioridad').textContent = btn.dataset.prioridad;
-    document.getElementById('vr-area').textContent = btn.dataset.area;
+    document.getElementById('vr-responsable').textContent = btn.dataset.responsable;
     document.getElementById('vr-emisor').textContent = btn.dataset.emisor;
     document.getElementById('vr-estatus').textContent = btn.dataset.estatus;
     document.getElementById('vr-emision').textContent = btn.dataset.fechaEmision;
     document.getElementById('vr-compromiso').textContent = btn.dataset.fechaCompromiso;
     document.getElementById('vr-cierre').textContent = btn.dataset.fechaCierre;
     document.getElementById('vr-retraso').textContent = btn.dataset.diasRetraso;
-    document.getElementById('vr-problematica').textContent = btn.dataset.problematica;
-    document.getElementById('vr-accion').textContent = btn.dataset.accionCorrectiva;
-    document.getElementById('vr-evidencia').textContent = btn.dataset.evidencia;
+    const ayudaVisual = document.getElementById('vr-ayuda-visual');
+    ayudaVisual.href = btn.dataset.ayudaVisual || '#';
+    ayudaVisual.classList.toggle('hidden', !btn.dataset.ayudaVisual);
+    const formato8d = document.getElementById('vr-formato-8d');
+    formato8d.href = btn.dataset.formato8d || '#';
+    formato8d.classList.toggle('hidden', !btn.dataset.formato8d);
     document.getElementById('viewReclamacionModal').classList.remove('hidden');
 }
 
 function openEditModal(btn) {
     document.getElementById('er-folio').textContent = '#' + btn.dataset.folio;
+    document.getElementById('er-defecto').value = btn.dataset.defectoId;
     document.getElementById('er-prioridad').value = btn.dataset.prioridadId;
-    document.getElementById('er-area').value = btn.dataset.areaId;
-    document.getElementById('er-problematica').value = btn.dataset.problematica;
+    document.getElementById('er-responsable').value = btn.dataset.responsableId;
 
     document.getElementById('er-form').action =
         "{% url 'reclamacion_interna_editar' 0 %}".replace('/0/', '/' + btn.dataset.folio + '/');

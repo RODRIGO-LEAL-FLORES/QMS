@@ -27,7 +27,7 @@
                 </span>
                 <h2 class="text-xl font-bold text-white">Alta de Reclamación INT</h2>
             </div>
-            <p class="text-slate-400 text-sm">Crear una nueva reclamación como emisor, asignando área responsable y prioridad.</p>
+            <p class="text-slate-400 text-sm">Crear una reclamación, asignar una persona responsable y adjuntar la alerta de calidad y el formato 8D.</p>
         </a>
         {% endif %}
 
@@ -41,9 +41,10 @@
                 </span>
                 <h2 class="text-xl font-bold text-amber-300">Seguimiento de Reclamación INT</h2>
             </div>
-            <p class="text-slate-400 text-sm">Ver las reclamaciones asignadas a tu área que siguen abiertas o en proceso.</p>
+            <p class="text-slate-400 text-sm">Ver las reclamaciones asignadas a tu usuario que siguen abiertas o en proceso.</p>
         </a>
 
+        {% if puede_cerrar_reclamaciones %}
         <!-- CERRAR -->
         <a href="{% url 'reclamaciones_por_cerrar' %}" class="group block p-6 rounded-3xl bg-[#0f172a]/90 border border-slate-800/80 shadow-xl shadow-slate-950/20 hover:border-sky-500 transition-all">
             <div class="flex items-center gap-3 mb-3">
@@ -52,10 +53,11 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
                 </span>
-                <h2 class="text-xl font-bold text-sky-300">Cerrar Reclamación INT</h2>
+                <h2 class="text-xl font-bold text-sky-300">Validar Reclamaciones INT</h2>
             </div>
-            <p class="text-slate-400 text-sm">Revisar tus reclamaciones pendientes de validación y cerrarlas como emisor.</p>
+            <p class="text-slate-400 text-sm">Consultar todas las reclamaciones y cerrar las que estén pendientes de validación.</p>
         </a>
+        {% endif %}
 
         {% if perms.reclamaciones_internas.view_reportes %}
         <!-- REPORTES -->
@@ -69,21 +71,6 @@
                 <h2 class="text-xl font-bold text-white">Reportes</h2>
             </div>
             <p class="text-slate-400 text-sm">Filtrar reclamaciones por área, prioridad, estatus y fechas, y exportar los resultados.</p>
-        </a>
-        {% endif %}
-
-        {% if perms.reclamaciones_internas.view_formatoreclamacioninterna %}
-        <!-- FORMATO OFICIAL -->
-        <a href="{% url 'formato_reclamacion_interna' %}" class="group block p-6 rounded-3xl bg-sky-950/30 border border-sky-700/60 shadow-xl shadow-slate-950/20 hover:border-sky-400 transition-all">
-            <div class="flex items-center gap-3 mb-3">
-                <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-sky-500/20 text-sky-400">
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                    </svg>
-                </span>
-                <h2 class="text-xl font-bold text-sky-300">Formato oficial</h2>
-            </div>
-            <p class="text-slate-400 text-sm">Consultar y descargar el formato vigente para llenar reclamaciones internas.</p>
         </a>
         {% endif %}
 

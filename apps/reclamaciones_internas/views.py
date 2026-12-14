@@ -1,18 +1,24 @@
 from django.shortcuts import render
 import csv
 import io
+import logging
 from collections import Counter
 from datetime import date, datetime, timedelta
+from urllib.parse import urlencode, urlsplit
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Q
 from django.db.models.deletion import ProtectedError
-from apps.reclamaciones.models import Reclamacion
+from apps.reclamaciones.models import Defecto, Reclamacion
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from functools import wraps
 from apps.areas.models import Area
 from core.user_messages import mensaje_error_guardado
@@ -22,10 +28,10 @@ from .models import (
     EstatusReclamacionInterna,
     ReclamacionInterna,
     EvidenciaReclamacionInterna,
-    FormatoReclamacionInterna,
 )
 
 Usuario = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 def requiere_permiso_submodulo(permiso):
@@ -208,156 +214,77 @@ def usuario_puede_modificar_reclamaciones_internas(user):
     )
 
 
-def formato_reclamacion_interna(request):
-    if not usuario_puede_ver_reclamaciones_internas(request.user):
-        messages.error(request, 'No tienes autorización para acceder a este módulo.')
-        return redirect('home')
+def usuario_puede_cerrar_reclamaciones_internas(user):
+    return tiene_permiso(
+        user,
+        'reclamaciones_internas.close_reclamacioninterna',
+    )
 
-    formatos = FormatoReclamacionInterna.objects.all()
-    formato = formatos.first()
 
-    if request.method == 'POST':
-        if not usuario_puede_modificar_reclamaciones_internas(request.user):
-            messages.error(request, 'Solo el administrador o encargado pueden administrar el formato.')
-            return redirect('formato_reclamacion_interna')
+def url_regreso_reclamacion(request):
+    candidato = request.POST.get('next') or request.GET.get('next')
+    rutas_permitidas = {
+        reverse('mis_reclamaciones_internas'),
+        reverse('seguimiento_reclamaciones_internas'),
+        reverse('reclamaciones_por_cerrar'),
+        reverse('reportes_reclamaciones_internas'),
+        reverse('reclamaciones_internas_create'),
+    }
 
-        nombre = request.POST.get('nombre', '').strip()
-        codigo = request.POST.get('codigo', '').strip()
-        revision = request.POST.get('revision', '').strip()
-        descripcion = request.POST.get('descripcion', '').strip() or None
-        fecha_publicacion = request.POST.get('fecha_publicacion') or None
-        archivo = request.FILES.get('archivo')
-        archivo_editable = request.FILES.get('archivo_editable')
-
-        if not nombre or not codigo or not revision or not fecha_publicacion:
-            messages.error(request, 'Nombre, código, revisión y fecha de publicación son obligatorios.')
-            return redirect('formato_reclamacion_interna')
-
-        if not archivo:
-            messages.error(request, 'Debes cargar el archivo PDF para consulta de la nueva revisión.')
-            return redirect('formato_reclamacion_interna')
-
-        if not archivo_editable:
-            messages.error(request, 'Debes cargar también el archivo editable de la nueva revisión.')
-            return redirect('formato_reclamacion_interna')
-
-        if archivo:
-            if not archivo.name.lower().endswith('.pdf'):
-                messages.error(request, 'El formato oficial debe ser un archivo PDF.')
-                return redirect('formato_reclamacion_interna')
-            if archivo.size > 10 * 1024 * 1024:
-                messages.error(request, 'El formato oficial no puede superar los 10 MB.')
-                return redirect('formato_reclamacion_interna')
-
-        extensiones_editables = ('.doc', '.docx', '.xls', '.xlsx', '.odt', '.ods')
-        if not archivo_editable.name.lower().endswith(extensiones_editables):
-            messages.error(request, 'El archivo editable debe ser Word, Excel u OpenDocument.')
-            return redirect('formato_reclamacion_interna')
-
-        if archivo_editable.size > 10 * 1024 * 1024:
-            messages.error(request, 'El archivo editable no puede superar los 10 MB.')
-            return redirect('formato_reclamacion_interna')
-
-        datos = {
-            'nombre': nombre,
-            'codigo': codigo,
-            'revision': revision,
-            'descripcion': descripcion,
-            'fecha_publicacion': fecha_publicacion,
-            'actualizado_por': request.user,
-        }
-
-        FormatoReclamacionInterna.objects.create(
-            archivo=archivo,
-            archivo_editable=archivo_editable,
-            **datos
+    if (
+        candidato
+        and url_has_allowed_host_and_scheme(
+            candidato,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
         )
-        messages.success(request, 'Nueva revisión del formato publicada correctamente.')
-
-        return redirect('formato_reclamacion_interna')
-
-    return render(request, 'reclamaciones_internas/formato.html', {
-        'formato': formato,
-        'formatos': formatos,
-        'puede_editar': usuario_puede_modificar_reclamaciones_internas(request.user),
-        'puede_eliminar': request.user.has_perm(
-            'reclamaciones_internas.delete_formatoreclamacioninterna'
-        ),
-    })
-
-
-@login_required
-@requiere_permiso_submodulo('reclamaciones_internas.change_formatoreclamacioninterna')
-def formato_reclamacion_interna_editar(request, item_id):
-    if not usuario_puede_modificar_reclamaciones_internas(request.user):
-        messages.error(request, 'Solo el administrador o encargado pueden editar el formato.')
-        return redirect('formato_reclamacion_interna')
-
-    formato = get_object_or_404(FormatoReclamacionInterna, pk=item_id)
-
-    if request.method != 'POST':
-        return redirect('formato_reclamacion_interna')
-
-    nombre = request.POST.get('nombre', '').strip()
-    codigo = request.POST.get('codigo', '').strip()
-    revision = request.POST.get('revision', '').strip()
-    fecha_publicacion = request.POST.get('fecha_publicacion') or None
-    archivo = request.FILES.get('archivo')
-    archivo_editable = request.FILES.get('archivo_editable')
-
-    if not nombre or not codigo or not revision or not fecha_publicacion:
-        messages.error(request, 'Nombre, código, revisión y fecha de publicación son obligatorios.')
-        return redirect('formato_reclamacion_interna')
-
-    if archivo and (
-        not archivo.name.lower().endswith('.pdf')
-        or archivo.size > 10 * 1024 * 1024
+        and urlsplit(candidato).path in rutas_permitidas
     ):
-        messages.error(request, 'El documento para ver debe ser un PDF de máximo 10 MB.')
-        return redirect('formato_reclamacion_interna')
+        return candidato
 
-    extensiones_editables = ('.doc', '.docx', '.xls', '.xlsx', '.odt', '.ods')
-    if archivo_editable and (
-        not archivo_editable.name.lower().endswith(extensiones_editables)
-        or archivo_editable.size > 10 * 1024 * 1024
-    ):
-        messages.error(request, 'El documento editable debe ser Word, Excel u OpenDocument de máximo 10 MB.')
-        return redirect('formato_reclamacion_interna')
-
-    formato.nombre = nombre
-    formato.codigo = codigo
-    formato.revision = revision
-    formato.fecha_publicacion = fecha_publicacion
-    formato.actualizado_por = request.user
-    if archivo:
-        formato.archivo = archivo
-    if archivo_editable:
-        formato.archivo_editable = archivo_editable
-    formato.save()
-
-    messages.success(request, 'Documento actualizado correctamente.')
-    return redirect('formato_reclamacion_interna')
+    if usuario_puede_cerrar_reclamaciones_internas(request.user):
+        return reverse('reclamaciones_por_cerrar')
+    return reverse('seguimiento_reclamaciones_internas')
 
 
-@login_required
-@requiere_permiso_submodulo('reclamaciones_internas.delete_formatoreclamacioninterna')
-def formato_reclamacion_interna_eliminar(request, item_id):
-    if not request.user.has_perm(
-        'reclamaciones_internas.delete_formatoreclamacioninterna'
-    ):
-        messages.error(request, 'Solo el administrador puede eliminar el formato.')
-        return redirect('formato_reclamacion_interna')
+def redirigir_a_detalle_reclamacion(item_id, return_url):
+    url = reverse('reclamacion_interna_detail', args=[item_id])
+    return redirect(f'{url}?{urlencode({"next": return_url})}')
 
-    formato = get_object_or_404(FormatoReclamacionInterna, pk=item_id)
 
-    if request.method == 'POST':
-        formato.archivo.delete(save=False)
-        if formato.archivo_editable:
-            formato.archivo_editable.delete(save=False)
-        formato.delete()
-        messages.success(request, 'Documento eliminado del historial.')
+def responsables_disponibles():
+    return usuarios_con_permiso(
+        Usuario.objects.filter(is_active=True).exclude(email=''),
+        'reclamaciones_internas.view_reclamacioninterna',
+    ).order_by('nombre', 'username')
 
-    return redirect('formato_reclamacion_interna')
+
+def validar_archivo(archivo, etiqueta, extensiones, obligatorio=False):
+    if not archivo:
+        if obligatorio:
+            raise ValidationError(f'Debes adjuntar {etiqueta}.')
+        return
+
+    if not archivo.name.lower().endswith(extensiones):
+        raise ValidationError(f'{etiqueta} tiene una extensión no permitida.')
+
+    if archivo.size > 10 * 1024 * 1024:
+        raise ValidationError(f'{etiqueta} no puede superar los 10 MB.')
+
+
+def borrar_archivo_anterior(archivo, folio):
+    if not archivo or not archivo.name:
+        return True
+
+    try:
+        archivo.storage.delete(archivo.name)
+    except Exception:
+        logger.exception(
+            'No se pudo borrar un archivo reemplazado de la reclamación interna #%s.',
+            folio,
+        )
+        return False
+    return True
 
 
 def requiere_operacion_reclamaciones_internas(view):
@@ -399,57 +326,34 @@ def requiere_permiso_submodulo(permiso):
     return decorator
 
 def enviar_notificacion_nueva_reclamacion(reclamacion):
-    if not reclamacion.area_responsable_id:
-        return
+    responsable = reclamacion.responsable
+    if not responsable or not responsable.email:
+        return False
 
-    usuarios = usuarios_con_permiso(Usuario.objects.filter(
-        area_id=reclamacion.area_responsable_id,
-        is_active=True
-    ), 'reclamaciones_internas.view_reclamacioninterna').exclude(email='')
-
-    destinatarios = list(usuarios.values_list('email', flat=True))
-
-    if not destinatarios:
-        return
-
-    area_nombre = reclamacion.area_responsable.nombre if reclamacion.area_responsable else 'N/A'
     asunto = f'Nueva Reclamación Interna #{reclamacion.id_folio}'
 
     cuerpo = f"""
 Hola,
 
-Se ha registrado una nueva reclamación interna para tu área.
+Se te ha asignado una nueva reclamación interna.
 
 Folio: {reclamacion.id_folio}
-Área responsable: {area_nombre}
+Responsable: {responsable.nombre or responsable.username}
 Emisor: {reclamacion.emisor or 'N/A'}
 
 Fecha de emisión: {reclamacion.fecha_emision}
 
-Problemática:
-{reclamacion.problematica or 'Sin descripción registrada.'}
-
-Por favor ingresa al sistema para atenderla.
+Ingresa al sistema, descarga el formato 8D y completa el seguimiento.
 """
 
-    correo = EmailMessage(subject=asunto, body=cuerpo, to=destinatarios)
-    correo.send(fail_silently=True)
+    correo = EmailMessage(subject=asunto, body=cuerpo, to=[responsable.email])
+    return bool(correo.send(fail_silently=False))
 
 def enviar_notificacion_rechazo(reclamacion, motivo=None):
-    if not reclamacion.area_responsable_id:
-        return
+    responsable = reclamacion.responsable
+    if not responsable or not responsable.email:
+        return False
 
-    usuarios = usuarios_con_permiso(Usuario.objects.filter(
-        area_id=reclamacion.area_responsable_id,
-        is_active=True
-    ), 'reclamaciones_internas.view_reclamacioninterna').exclude(email='')
-
-    destinatarios = list(usuarios.values_list('email', flat=True))
-
-    if not destinatarios:
-        return
-
-    area_nombre = reclamacion.area_responsable.nombre if reclamacion.area_responsable else 'N/A'
     asunto = f'Reclamación interna #{reclamacion.id_folio} rechazada'
 
     cuerpo = f"""
@@ -458,33 +362,54 @@ Hola,
 La reclamación interna #{reclamacion.id_folio}
 fue RECHAZADA por el emisor.
 
-Regresó al estatus "En proceso" para que el área responsable
-corrija la acción correctiva y/o cargue nueva evidencia.
+Regresó al estatus "En proceso" para que el responsable
+corrija el formato 8D y vuelva a cargar la documentación.
 
 Folio: {reclamacion.id_folio}
-Área responsable: {area_nombre}
+Responsable: {responsable.nombre or responsable.username}
 Emisor: {reclamacion.emisor or 'N/A'}
 
 Motivo del rechazo:
 {motivo or 'El emisor no especificó un motivo.'}
 
-Acción correctiva registrada:
-{reclamacion.accion_correctiva or 'Sin acción correctiva registrada.'}
-
-Por favor ingresa al sistema para corregir la reclamación.
+Por favor ingresa al sistema para actualizar el formato 8D y la documentación.
 """
 
-    correo = EmailMessage(subject=asunto, body=cuerpo, to=destinatarios)
-    correo.send(fail_silently=True)
+    correo = EmailMessage(subject=asunto, body=cuerpo, to=[responsable.email])
+    return bool(correo.send(fail_silently=False))
 
 def crear_reclamacion_desde_formulario(request):
+    defecto_id = request.POST.get('id_defecto')
+    defecto = Defecto.objects.filter(pk=defecto_id).first()
+    if not defecto:
+        raise ValidationError('Selecciona un defecto válido.')
+
     prioridad_id = request.POST.get('id_prioridad') or None
     prioridad = None
 
     if prioridad_id:
         prioridad = Prioridad.objects.filter(id_prioridad=prioridad_id).first()
+        if not prioridad:
+            raise ValidationError('La prioridad seleccionada no existe.')
 
-    fecha_emision = date.today()
+    responsable_id = request.POST.get('id_responsable')
+    responsable = responsables_disponibles().filter(pk=responsable_id).first()
+    if not responsable:
+        raise ValidationError('Selecciona un responsable activo con acceso al módulo y correo registrado.')
+
+    ayuda_visual_pdf = request.FILES.get('ayuda_visual_pdf')
+    formato_8d = request.FILES.get('formato_8d')
+    validar_archivo(ayuda_visual_pdf, 'la alerta de calidad en PDF', ('.pdf',), obligatorio=True)
+    validar_archivo(formato_8d, 'el formato 8D en Excel', ('.xls', '.xlsx'), obligatorio=True)
+
+    fecha_emision_input = request.POST.get('fecha_emision', '').strip()
+    if fecha_emision_input:
+        try:
+            fecha_emision = datetime.strptime(fecha_emision_input, '%Y-%m-%d').date()
+        except ValueError as error:
+            raise ValidationError('Selecciona una fecha de emisión válida.') from error
+    else:
+        fecha_emision = date.today()
     fecha_compromiso = None
 
     if prioridad and prioridad.dias_resolucion is not None:
@@ -496,18 +421,20 @@ def crear_reclamacion_desde_formulario(request):
         raise ValueError('No existen estatus configurados.')
 
     reclamacion = ReclamacionInterna.objects.create(
+        defecto=defecto,
         prioridad=prioridad,
         usuario_creador=request.user,
         emisor=request.user.nombre or request.user.username,
-        area_responsable_id=request.POST.get('id_area_responsable') or None,
+        responsable=responsable,
+        area_responsable=responsable.area,
         fecha_emision=fecha_emision,
         fecha_compromiso=fecha_compromiso,
         estatus=estatus,
         dias_retraso=0,
-        problematica=request.POST.get('problematica', '').strip() or None
+        ayuda_visual_pdf=ayuda_visual_pdf,
+        formato_8d=formato_8d,
     )
 
-    enviar_notificacion_nueva_reclamacion(reclamacion)
     return reclamacion
 
 @login_required
@@ -519,17 +446,18 @@ def reclamaciones_internas(request):
     registros = ReclamacionInterna.objects.filter(
         usuario_creador=request.user
     ).select_related(
+        'defecto',
         'prioridad',
         'area_responsable',
+        'responsable',
         'estatus'
     ).order_by('-id_folio')[:20]
 
     return render(request, 'reclamaciones_internas/reclamaciones_internas.html', {
         'today': date.today(),
         'prioridades': Prioridad.objects.order_by('Prioridad'),
-        'areas': Area.objects.order_by('nombre'),
         'registros': registros,
-        'formato': FormatoReclamacionInterna.objects.first(),
+        'puede_cerrar_reclamaciones': usuario_puede_cerrar_reclamaciones_internas(request.user),
     })
 
 @login_required
@@ -541,8 +469,17 @@ def reclamaciones_internas_create(request):
 
     if request.method == 'POST':
         try:
-            crear_reclamacion_desde_formulario(request)
-            messages.success(request, 'Reclamación interna registrada correctamente.')
+            reclamacion = crear_reclamacion_desde_formulario(request)
+            try:
+                notificacion_enviada = enviar_notificacion_nueva_reclamacion(reclamacion)
+            except Exception:
+                logger.exception('No se pudo notificar al responsable de la reclamación interna #%s.', reclamacion.id_folio)
+                notificacion_enviada = False
+
+            if notificacion_enviada:
+                messages.success(request, 'Reclamación interna registrada y responsable notificado por correo.')
+            else:
+                messages.warning(request, 'La reclamación se registró, pero no se pudo enviar el correo al responsable.')
             return redirect('reclamaciones_internas_create')
         except Exception as error:
             messages.error(
@@ -555,8 +492,10 @@ def reclamaciones_internas_create(request):
     queryset = ReclamacionInterna.objects.filter(
         usuario_creador=request.user
     ).select_related(
+        'defecto',
         'prioridad',
         'area_responsable',
+        'responsable',
         'estatus'
     )
 
@@ -575,14 +514,14 @@ def reclamaciones_internas_create(request):
 
     return render(request, 'reclamaciones_internas/generar_registro.html', {
         'today': date.today(),
+        'defectos': Defecto.objects.order_by('descripcion'),
         'prioridades': Prioridad.objects.order_by('Prioridad'),
-        'areas': Area.objects.order_by('nombre'),
+        'responsables': responsables_disponibles(),
         'items': page_obj.object_list,
         'page_obj': page_obj,
         'total_results': paginator.count,
         'search_query': search_query,
         'retraso_map': retraso_map,
-        'formato': FormatoReclamacionInterna.objects.first(),
     })
     
 @login_required
@@ -601,9 +540,14 @@ def reclamacion_interna_editar(request, item_id):
     if request.method != 'POST':
         return redirect('reclamaciones_internas_create')
 
+    defecto_id = request.POST.get('id_defecto')
     prioridad_id = request.POST.get('id_prioridad') or None
-    area_id = request.POST.get('id_area_responsable') or None
-    problematica = request.POST.get('problematica', '').strip() or None
+    responsable_id = request.POST.get('id_responsable') or None
+
+    defecto = Defecto.objects.filter(pk=defecto_id).first()
+    if not defecto:
+        messages.error(request, 'Selecciona un defecto válido.')
+        return redirect('reclamaciones_internas_create')
 
     # Validar prioridad
     prioridad = None
@@ -616,21 +560,17 @@ def reclamacion_interna_editar(request, item_id):
             messages.error(request, 'La prioridad seleccionada no existe.')
             return redirect('reclamaciones_internas_create')
 
-    # Validar área
-    area = None
-    if area_id:
-        area = Area.objects.filter(
-            pk=area_id
-        ).first()
-
-        if not area:
-            messages.error(request, 'El área seleccionada no existe.')
-            return redirect('reclamaciones_internas_create')
+    responsable = responsables_disponibles().filter(pk=responsable_id).first()
+    if not responsable:
+        messages.error(request, 'Selecciona un responsable activo con acceso al módulo y correo registrado.')
+        return redirect('reclamaciones_internas_create')
 
     # Guardar cambios
+    cambio_responsable = reclamacion.responsable_id != responsable.id
+    reclamacion.defecto = defecto
     reclamacion.prioridad = prioridad
-    reclamacion.area_responsable = area
-    reclamacion.problematica = problematica
+    reclamacion.responsable = responsable
+    reclamacion.area_responsable = responsable.area
 
     # Recalcular fecha compromiso si cambia prioridad
     if prioridad and prioridad.dias_resolucion is not None:
@@ -644,6 +584,13 @@ def reclamacion_interna_editar(request, item_id):
     reclamacion.dias_retraso = calcular_dias_retraso(reclamacion)
 
     reclamacion.save()
+    if cambio_responsable:
+        try:
+            if not enviar_notificacion_nueva_reclamacion(reclamacion):
+                messages.warning(request, 'El responsable se actualizó, pero no se pudo enviar el correo de notificación.')
+        except Exception:
+            logger.exception('No se pudo notificar al nuevo responsable de la reclamación interna #%s.', reclamacion.id_folio)
+            messages.warning(request, 'El responsable se actualizó, pero no se pudo enviar el correo de notificación.')
 
     messages.success(
         request,
@@ -692,15 +639,21 @@ def reclamacion_interna_eliminar(request, item_id):
 def mis_reclamaciones_internas(request):
     cerrado_id = get_cerrado_id()
 
-    queryset = ReclamacionInterna.objects.filter(
-        area_responsable_id=request.user.area_id
-    ).exclude(
+    asignacion = Q(responsable=request.user)
+    if request.user.area_id:
+        asignacion |= Q(
+            responsable__isnull=True,
+            area_responsable_id=request.user.area_id,
+        )
+
+    queryset = ReclamacionInterna.objects.filter(asignacion).exclude(
         estatus_id=cerrado_id
     ).select_related(
         'prioridad',
         'estatus',
         'usuario_creador',
-        'area_responsable'
+        'responsable',
+        'area_responsable',
     ).order_by('fecha_compromiso')
 
     paginator = Paginator(queryset, 20)
@@ -729,15 +682,21 @@ def seguimiento_reclamaciones_internas(request):
     cerrado_id = get_cerrado_id()
     search_query = request.GET.get('search', '').strip()
 
-    queryset = ReclamacionInterna.objects.filter(
-        area_responsable_id=request.user.area_id
-    ).exclude(
+    asignacion = Q(responsable=request.user)
+    if request.user.area_id:
+        asignacion |= Q(
+            responsable__isnull=True,
+            area_responsable_id=request.user.area_id,
+        )
+
+    queryset = ReclamacionInterna.objects.filter(asignacion).exclude(
         estatus_id=cerrado_id
     ).select_related(
         'prioridad',
         'estatus',
         'usuario_creador',
-        'area_responsable'
+        'responsable',
+        'area_responsable',
     )
 
     if search_query.isdigit():
@@ -769,16 +728,36 @@ def reclamaciones_por_cerrar(request):
         messages.error(request, 'No tienes autorización para acceder a este módulo.')
         return redirect('home')
 
-    pendiente_id = get_status_id('Pendiente de validación')
+    if not usuario_puede_cerrar_reclamaciones_internas(request.user):
+        messages.error(request, 'No tienes permiso para validar y cerrar reclamaciones internas.')
+        return redirect('reclamaciones_int')
 
-    reclamaciones = ReclamacionInterna.objects.filter(
-        usuario_creador=request.user,
-        estatus_id=pendiente_id
-    ).select_related(
+    search_query = request.GET.get('search', '').strip()
+    reclamaciones = ReclamacionInterna.objects.select_related(
         'prioridad',
         'estatus',
-        'area_responsable'
-    ).order_by('fecha_compromiso')
+        'area_responsable',
+        'responsable',
+        'usuario_creador'
+    )
+
+    if search_query:
+        filtros = (
+            Q(emisor__icontains=search_query)
+            | Q(usuario_creador__nombre__icontains=search_query)
+            | Q(usuario_creador__username__icontains=search_query)
+            | Q(responsable__nombre__icontains=search_query)
+            | Q(responsable__username__icontains=search_query)
+            | Q(area_responsable__nombre__icontains=search_query)
+            | Q(prioridad__Prioridad__icontains=search_query)
+            | Q(estatus__descripcion__icontains=search_query)
+        )
+        folio_query = search_query.lstrip('#').strip()
+        if folio_query.isdecimal():
+            filtros |= Q(id_folio=int(folio_query))
+        reclamaciones = reclamaciones.filter(filtros)
+
+    reclamaciones = reclamaciones.order_by('-fecha_emision', '-id_folio')
 
     paginator = Paginator(reclamaciones, 20)
     page_obj = paginator.get_page(request.GET.get('page'))
@@ -787,7 +766,9 @@ def reclamaciones_por_cerrar(request):
         'reclamaciones': page_obj.object_list,
         'page_obj': page_obj,
         'total_results': paginator.count,
-        'today': date.today()
+        'today': date.today(),
+        'search_query': search_query,
+        'pendiente_validacion_id': get_status_id('Pendiente de validación'),
     })
 
 @login_required
@@ -796,12 +777,15 @@ def reclamacion_interna_detail(request, item_id):
         messages.error(request, 'No tienes autorización para acceder a este módulo.')
         return redirect('home')
 
+    return_url = url_regreso_reclamacion(request)
     reclamacion = get_object_or_404(
         ReclamacionInterna.objects.select_related(
+            'defecto',
             'prioridad',
             'estatus',
             'area_responsable',
-            'usuario_creador'
+            'responsable__area',
+            'usuario_creador__area',
         ).prefetch_related('evidencias'),
         pk=item_id
     )
@@ -809,71 +793,127 @@ def reclamacion_interna_detail(request, item_id):
     en_proceso_id = get_status_id('En proceso')
     pendiente_validacion_id = get_status_id('Pendiente de validación')
     cerrado_id = get_cerrado_id()
+    es_responsable = request.user.id == reclamacion.responsable_id
+    if not reclamacion.responsable_id and request.user.area_id:
+        es_responsable = request.user.area_id == reclamacion.area_responsable_id
 
     if request.method == 'POST':
+        if request.POST.get('cerrar_reclamacion'):
+            if not usuario_puede_cerrar_reclamaciones_internas(request.user):
+                messages.error(request, 'No tienes permiso para cerrar reclamaciones internas.')
+                return redirigir_a_detalle_reclamacion(item_id, return_url)
+
+            if reclamacion.estatus_id != pendiente_validacion_id:
+                messages.error(request, 'Solo se pueden cerrar reclamaciones pendientes de validación.')
+                return redirigir_a_detalle_reclamacion(item_id, return_url)
+
+            if not reclamacion.formato_8d or not reclamacion.evidencia_firma_pdf:
+                messages.error(request, 'La reclamación requiere el Excel 8D actualizado y el PDF firmado antes de cerrarse.')
+                return redirigir_a_detalle_reclamacion(item_id, return_url)
+
+            reclamacion.estatus_id = cerrado_id
+            reclamacion.fecha_cierre = date.today()
+            reclamacion.dias_retraso = calcular_dias_retraso(reclamacion)
+            reclamacion.save()
+
+            messages.success(request, 'Reclamación interna cerrada correctamente.')
+            if request.POST.get('cerrar_desde_lista'):
+                return redirect('reclamaciones_por_cerrar')
+            return redirigir_a_detalle_reclamacion(item_id, return_url)
+
         if not usuario_puede_modificar_reclamaciones_internas(request.user):
-            messages.error(request, 'El auditor tiene permisos de solo lectura en este módulo.')
-            return redirect('reclamacion_interna_detail', item_id=item_id)
+            messages.error(request, 'No tienes permisos para modificar esta reclamación interna.')
+            return redirigir_a_detalle_reclamacion(item_id, return_url)
 
-        if request.user.id == reclamacion.usuario_creador_id and reclamacion.estatus_id == pendiente_validacion_id:
+        if request.POST.get('rechazar_reclamacion'):
+            if (
+                request.user.id != reclamacion.usuario_creador_id
+                or reclamacion.estatus_id != pendiente_validacion_id
+            ):
+                messages.error(request, 'Solo el emisor puede rechazar una reclamación pendiente de validación.')
+                return redirigir_a_detalle_reclamacion(item_id, return_url)
 
-            if request.POST.get('cerrar_reclamacion'):
-                reclamacion.estatus_id = cerrado_id
-                reclamacion.fecha_cierre = date.today()
-                reclamacion.dias_retraso = calcular_dias_retraso(reclamacion)
-                reclamacion.save()
+            motivo = request.POST.get('motivo_rechazo', '').strip() or None
+            pdf_firmado_anterior = reclamacion.evidencia_firma_pdf
+            reclamacion.evidencia_firma_pdf = None
+            reclamacion.formato_8d_actualizado = False
+            reclamacion.estatus_id = en_proceso_id
+            reclamacion.dias_retraso = calcular_dias_retraso(reclamacion)
+            reclamacion.save()
+            if not borrar_archivo_anterior(pdf_firmado_anterior, reclamacion.id_folio):
+                messages.warning(request, 'La reclamación regresó a En proceso, pero no se pudo eliminar el PDF firmado anterior.')
 
-                messages.success(request, 'Reclamación interna cerrada correctamente.')
-                return redirect('reclamacion_interna_detail', item_id=item_id)
+            try:
+                notificacion_enviada = enviar_notificacion_rechazo(reclamacion, motivo)
+            except Exception:
+                logger.exception('No se pudo notificar el rechazo de la reclamación interna #%s.', reclamacion.id_folio)
+                notificacion_enviada = False
 
-            if request.POST.get('rechazar_reclamacion'):
-                motivo = request.POST.get('motivo_rechazo', '').strip() or None
+            if notificacion_enviada:
+                messages.warning(request, 'La reclamación fue rechazada, regresó a En proceso y el responsable fue notificado.')
+            else:
+                messages.warning(request, 'La reclamación regresó a En proceso, pero no se pudo notificar al responsable.')
+            return redirigir_a_detalle_reclamacion(item_id, return_url)
+
+        if es_responsable:
+            excel_8d = request.FILES.get('formato_8d')
+            pdf_firmado = request.FILES.get('evidencia_firma_pdf')
+
+            try:
+                validar_archivo(excel_8d, 'el formato 8D en Excel', ('.xls', '.xlsx'))
+                validar_archivo(pdf_firmado, 'la evidencia PDF firmada', ('.pdf',))
+            except ValidationError as error:
+                messages.error(request, mensaje_error_guardado(error))
+                return redirigir_a_detalle_reclamacion(item_id, return_url)
+
+            if pdf_firmado and not excel_8d and not reclamacion.formato_8d_actualizado:
+                messages.error(request, 'Primero carga el Excel 8D actualizado; después podrás adjuntar el PDF firmado.')
+                return redirigir_a_detalle_reclamacion(item_id, return_url)
+
+            if not excel_8d and not pdf_firmado:
+                messages.error(request, 'Adjunta el Excel 8D actualizado o el PDF firmado antes de guardar.')
+                return redirigir_a_detalle_reclamacion(item_id, return_url)
+
+            archivo_8d_anterior = reclamacion.formato_8d
+            pdf_firmado_anterior = reclamacion.evidencia_firma_pdf
+            if excel_8d:
+                reclamacion.formato_8d = excel_8d
+                reclamacion.formato_8d_actualizado = True
+                if not pdf_firmado:
+                    reclamacion.evidencia_firma_pdf = None
+            if pdf_firmado:
+                reclamacion.evidencia_firma_pdf = pdf_firmado
+            if not reclamacion.responsable_id:
+                reclamacion.responsable = request.user
+                reclamacion.area_responsable = request.user.area
+
+            if excel_8d:
                 reclamacion.estatus_id = en_proceso_id
-                reclamacion.dias_retraso = calcular_dias_retraso(reclamacion)
-                reclamacion.save()
 
-                enviar_notificacion_rechazo(reclamacion, motivo)
-
-                messages.warning(request, 'La reclamación fue rechazada y regresó a En proceso.')
-                return redirect('reclamacion_interna_detail', item_id=item_id)
-
-        if request.user.area_id == reclamacion.area_responsable_id:
-            accion_correctiva = request.POST.get('acciones_correctivas', '').strip() or None
-            evidencia_resolucion = request.POST.get('evidencia_resolucion', '').strip() or None
-            if accion_correctiva:
-                reclamacion.accion_correctiva = accion_correctiva
+            if pdf_firmado and reclamacion.formato_8d_actualizado:
+                reclamacion.estatus_id = pendiente_validacion_id
+            elif excel_8d:
                 reclamacion.estatus_id = en_proceso_id
-
-            if evidencia_resolucion:
-                reclamacion.evidencia_resolucion = evidencia_resolucion
-                reclamacion.estatus_id = pendiente_validacion_id
-
-            archivos = request.FILES.getlist('evidence_files')
-            archivos_validos = False
-
-            for archivo in archivos:
-                if not archivo:
-                    continue
-
-                if not archivo.name.lower().endswith('.pdf'):
-                    messages.error(request, f'El archivo {archivo.name} no es PDF.')
-                    continue
-
-                EvidenciaReclamacionInterna.objects.create(
-                    reclamacion=reclamacion,
-                    archivo=archivo
-                )
-
-                archivos_validos = True
-
-            if archivos_validos:
-                reclamacion.estatus_id = pendiente_validacion_id
 
             reclamacion.dias_retraso = calcular_dias_retraso(reclamacion)
             reclamacion.save()
 
+            limpieza_correcta = True
+            if excel_8d and archivo_8d_anterior:
+                limpieza_correcta = borrar_archivo_anterior(
+                    archivo_8d_anterior,
+                    reclamacion.id_folio,
+                ) and limpieza_correcta
+            if pdf_firmado_anterior and (pdf_firmado or excel_8d):
+                limpieza_correcta = borrar_archivo_anterior(
+                    pdf_firmado_anterior,
+                    reclamacion.id_folio,
+                ) and limpieza_correcta
+
             messages.success(request, 'Reclamación interna actualizada correctamente.')
-            return redirect('reclamacion_interna_detail', item_id=item_id)
+            if not limpieza_correcta:
+                messages.warning(request, 'Los documentos se actualizaron, pero no se pudo borrar algún archivo anterior.')
+            return redirigir_a_detalle_reclamacion(item_id, return_url)
 
     dias_retraso = calcular_dias_retraso(reclamacion)
 
@@ -882,7 +922,10 @@ def reclamacion_interna_detail(request, item_id):
         'today': date.today(),
         'cerrado_id': cerrado_id,
         'pendiente_validacion_id': pendiente_validacion_id,
-        'dias_retraso': dias_retraso
+        'dias_retraso': dias_retraso,
+        'puede_cerrar_reclamaciones': usuario_puede_cerrar_reclamaciones_internas(request.user),
+        'es_responsable': es_responsable,
+        'return_url': return_url,
     })
 
 @login_required
@@ -983,14 +1026,18 @@ def prioridad_eliminar(request, item_id):
 
 def _reportes_filtered_query(request):
     queryset = ReclamacionInterna.objects.select_related(
+        'defecto',
         'prioridad',
         'area_responsable',
+        'responsable',
         'estatus',
         'usuario_creador'
     )
 
     search = request.GET.get('search', '').strip()
+    responsable_id = request.GET.get('responsable')
     area_id = request.GET.get('area')
+    defecto_id = request.GET.get('defecto')
     prioridad_id = request.GET.get('prioridad')
     estatus_id = request.GET.get('estatus')
     fecha_desde = request.GET.get('fecha_desde')
@@ -999,8 +1046,14 @@ def _reportes_filtered_query(request):
     if search.isdigit():
         queryset = queryset.filter(id_folio=int(search))
 
+    if responsable_id:
+        queryset = queryset.filter(responsable_id=responsable_id)
+
     if area_id:
         queryset = queryset.filter(area_responsable_id=area_id)
+
+    if defecto_id:
+        queryset = queryset.filter(defecto_id=defecto_id)
 
     if prioridad_id:
         queryset = queryset.filter(prioridad_id=prioridad_id)
@@ -1027,25 +1080,79 @@ def reportes_reclamaciones_internas(request):
     paginator = Paginator(queryset, 20)
     page_obj = paginator.get_page(request.GET.get('page'))
 
-    retraso_map = {
-        r.id_folio: calcular_dias_retraso(r)
-        for r in page_obj.object_list
+    items_con_retraso = [
+        (reclamacion, calcular_dias_retraso(reclamacion))
+        for reclamacion in page_obj.object_list
+    ]
+
+    estado_counter = Counter(
+        r.estatus.descripcion if r.estatus else 'Sin estatus'
+        for r in queryset
+    )
+    prioridad_counter = Counter(
+        r.prioridad.Prioridad if r.prioridad else 'Sin prioridad'
+        for r in queryset
+    )
+    responsable_counter = Counter(
+        (
+            r.responsable.nombre or r.responsable.username
+            if r.responsable
+            else (r.area_responsable.nombre if r.area_responsable else 'Sin responsable')
+        )
+        for r in queryset
+    )
+
+    area_counter = Counter(
+        r.area_responsable.nombre if r.area_responsable else 'Sin área'
+        for r in queryset
+    )
+    defecto_counter = Counter(
+        r.defecto.descripcion if r.defecto else 'Sin defecto'
+        for r in queryset
+    )
+
+    graficas = {
+        'estatus': [
+            {'nombre': nombre, 'total': total}
+            for nombre, total in estado_counter.most_common()
+        ],
+        'prioridades': [
+            {'nombre': nombre, 'total': total}
+            for nombre, total in prioridad_counter.most_common()
+        ],
+        'responsables': [
+            {'nombre': nombre, 'total': total}
+            for nombre, total in responsable_counter.most_common(3)
+        ],
+        'areas': [
+            {'nombre': nombre, 'total': total}
+            for nombre, total in area_counter.most_common(3)
+        ],
+        'defectos': [
+            {'nombre': nombre, 'total': total}
+            for nombre, total in defecto_counter.most_common(3)
+        ],
     }
 
     return render(request, 'reclamaciones_internas/reportes.html', {
         'items': page_obj.object_list,
+        'items_con_retraso': items_con_retraso,
         'page_obj': page_obj,
         'total_results': paginator.count,
-        'prioridades': Prioridad.objects.order_by('Prioridad'),
+        'graficas': graficas,
+        'responsables': responsables_disponibles(),
         'areas': Area.objects.order_by('nombre'),
+        'defectos': Defecto.objects.order_by('descripcion'),
+        'prioridades': Prioridad.objects.order_by('Prioridad'),
         'estatus_list': EstatusReclamacionInterna.objects.order_by('id_estatus'),
+        'selected_responsable': request.GET.get('responsable'),
         'selected_area': request.GET.get('area'),
+        'selected_defecto': request.GET.get('defecto'),
         'selected_prioridad': request.GET.get('prioridad'),
         'selected_estatus': request.GET.get('estatus'),
         'fecha_desde': request.GET.get('fecha_desde', ''),
         'fecha_hasta': request.GET.get('fecha_hasta', ''),
         'search_query': request.GET.get('search', ''),
-        'retraso_map': retraso_map,
         'today': date.today()
     })
 
@@ -1063,37 +1170,43 @@ def reportes_exportar_csv(request):
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     response.write('\ufeff')
 
-    writer = csv.writer(response)
+    writer = csv.writer(response, delimiter=';')
 
     writer.writerow([
         'Folio',
         'Emisor',
-        'Área',
+        'Defecto',
+        'Responsable',
         'Prioridad',
         'Estatus',
         'Fecha Emisión',
         'Fecha Compromiso',
         'Fecha Cierre',
         'Días Retraso',
-        'Problemática',
-        'Acción Correctiva',
-        'Evidencia Resolución'
+        'Alerta de calidad PDF',
+        'Formato 8D Excel',
+        'PDF firmado'
     ])
 
     for r in reclamaciones:
         writer.writerow([
             r.id_folio,
             r.emisor or '',
-            r.area_responsable.nombre if r.area_responsable else '',
+            r.defecto.descripcion if r.defecto else '',
+            (
+                r.responsable.nombre or r.responsable.username
+                if r.responsable
+                else (r.area_responsable.nombre if r.area_responsable else '')
+            ),
             r.prioridad.Prioridad if r.prioridad else '',
             r.estatus.descripcion if r.estatus else '',
             r.fecha_emision.strftime('%Y-%m-%d') if r.fecha_emision else '',
             r.fecha_compromiso.strftime('%Y-%m-%d') if r.fecha_compromiso else '',
             r.fecha_cierre.strftime('%Y-%m-%d') if r.fecha_cierre else '',
             calcular_dias_retraso(r),
-            (r.problematica or '').replace('\n', ' '),
-            (r.accion_correctiva or '').replace('\n', ' '),
-            (r.evidencia_resolucion or '').replace('\n', ' ')
+            r.ayuda_visual_pdf.name if r.ayuda_visual_pdf else '',
+            r.formato_8d.name if r.formato_8d else '',
+            r.evidencia_firma_pdf.name if r.evidencia_firma_pdf else '',
         ])
 
     return response

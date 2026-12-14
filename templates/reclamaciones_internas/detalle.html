@@ -24,7 +24,7 @@
                     </span>
                     {% endif %}
 
-                    <a href="{% url 'seguimiento_reclamaciones_internas' %}" class="inline-flex items-center justify-center rounded-full border border-slate-700/80 bg-slate-950/60 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-slate-200 hover:bg-slate-900 transition">Volver</a>
+                    <a href="{{ return_url }}" class="inline-flex items-center justify-center rounded-full border border-slate-700/80 bg-slate-950/60 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-slate-200 hover:bg-slate-900 transition">Volver</a>
                 </div>
             </div>
 
@@ -33,7 +33,14 @@
                 <div>
                     <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2 mb-4">Información general</p>
 
-                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                        <div class="rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
+                            <p class="text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1">Defecto</p>
+                            <p class="text-white font-semibold">
+                                {% if reclamacion.defecto %}{{ reclamacion.defecto.descripcion }}{% else %}N/A{% endif %}
+                            </p>
+                        </div>
+
                         <div class="rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
                             <p class="text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1">Prioridad</p>
                             <p class="text-white font-semibold">
@@ -42,15 +49,21 @@
                         </div>
 
                         <div class="rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
-                            <p class="text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1">Área responsable</p>
+                            <p class="text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1">Responsable</p>
                             <p class="text-white font-semibold">
-                                {% if reclamacion.area_responsable %}{{ reclamacion.area_responsable.nombre }}{% else %}N/A{% endif %}
+                                {% if reclamacion.responsable %}{{ reclamacion.responsable.nombre|default:reclamacion.responsable.username }}{% elif reclamacion.area_responsable %}{{ reclamacion.area_responsable.nombre }}{% else %}N/A{% endif %}
+                            </p>
+                            <p class="mt-1 text-xs text-slate-400">
+                                Área: {% if reclamacion.responsable and reclamacion.responsable.area %}{{ reclamacion.responsable.area.nombre }}{% else %}N/A{% endif %}
                             </p>
                         </div>
 
                         <div class="rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
                             <p class="text-[10px] font-bold tracking-widest text-slate-500 uppercase mb-1">Emisor</p>
                             <p class="text-white font-semibold">{{ reclamacion.emisor|default:"N/A" }}</p>
+                            <p class="mt-1 text-xs text-slate-400">
+                                Área: {% if reclamacion.usuario_creador.area %}{{ reclamacion.usuario_creador.area.nombre }}{% else %}N/A{% endif %}
+                            </p>
                         </div>
 
                         <div class="rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
@@ -85,28 +98,22 @@
                     </div>
                 </div>
 
+                {% if reclamacion.ayuda_visual_pdf or reclamacion.formato_8d or reclamacion.evidencia_firma_pdf %}
                 <div>
-                    <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2 mb-3">Problemática reportada</p>
-                    <p class="text-slate-300 text-sm whitespace-pre-line leading-relaxed">
-                        {{ reclamacion.problematica|default:"Sin descripción registrada." }}
-                    </p>
-                </div>
-
-                <div class="grid gap-6 sm:grid-cols-2">
-                    <div>
-                        <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2 mb-3">Acción correctiva</p>
-                        <p class="text-slate-300 text-sm whitespace-pre-line leading-relaxed">
-                            {{ reclamacion.accion_correctiva|default:"Aún no registrada." }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2 mb-3">Evidencia de resolución</p>
-                        <p class="text-slate-300 text-sm whitespace-pre-line leading-relaxed">
-                            {{ reclamacion.evidencia_resolucion|default:"Aún no registrada." }}
-                        </p>
+                    <p class="text-[10px] font-black tracking-widest text-slate-500 uppercase border-b border-slate-800/50 pb-2 mb-3">Documentos de la reclamación</p>
+                    <div class="flex flex-wrap gap-3">
+                        {% if reclamacion.ayuda_visual_pdf %}
+                        <a href="{{ reclamacion.ayuda_visual_pdf.url }}" target="_blank" rel="noopener" class="rounded-full border border-red-500/50 px-4 py-2 text-sm text-red-300">Ver alerta de calidad PDF</a>
+                        {% endif %}
+                        {% if reclamacion.formato_8d %}
+                        <a href="{{ reclamacion.formato_8d.url }}" download class="rounded-full border border-emerald-500/50 px-4 py-2 text-sm text-emerald-300">Descargar Excel 8D</a>
+                        {% endif %}
+                        {% if reclamacion.evidencia_firma_pdf %}
+                        <a href="{{ reclamacion.evidencia_firma_pdf.url }}" target="_blank" rel="noopener" class="rounded-full border border-blue-500/50 px-4 py-2 text-sm text-blue-300">Ver PDF firmado</a>
+                        {% endif %}
                     </div>
                 </div>
+                {% endif %}
 
                 {% if reclamacion.evidencias.all %}
                 <div>
@@ -131,33 +138,47 @@
                 </div>
                 {% endif %}
 
-                {% if request.user.id == reclamacion.usuario_creador_id %}
+                {% if request.user.id == reclamacion.usuario_creador_id or puede_cerrar_reclamaciones %}
                 <div class="rounded-[2rem] border border-emerald-500/30 bg-emerald-950/10 p-6">
-                    <p class="text-[10px] font-black tracking-widest text-emerald-400 uppercase mb-3">Panel del emisor</p>
+                    <p class="text-[10px] font-black tracking-widest text-emerald-400 uppercase mb-3">
+                        {% if puede_cerrar_reclamaciones %}Panel de validación{% else %}Panel del emisor{% endif %}
+                    </p>
 
                     {% if reclamacion.estatus_id == pendiente_validacion_id %}
                     <p class="text-slate-300 text-sm mb-4">
-                        El área responsable marcó esta reclamación como resuelta. Revisa la acción correctiva y la evidencia. Si estás conforme puedes cerrarla; de lo contrario puedes rechazarla.
+                        El responsable marcó esta reclamación como resuelta. Revisa la acción correctiva y los documentos.
+                        {% if puede_cerrar_reclamaciones %}
+                        El cierre está restringido a los roles autorizados.
+                        {% else %}
+                        Puedes rechazar la resolución si no estás conforme; el cierre corresponde a personal autorizado.
+                        {% endif %}
                     </p>
 
                     <div class="flex flex-col sm:flex-row gap-3">
+                        {% if puede_cerrar_reclamaciones %}
                         <form method="POST" action="{% url 'reclamacion_interna_detail' reclamacion.id_folio %}">
                             {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ return_url }}">
                             <input type="hidden" name="cerrar_reclamacion" value="1">
 
                             <button type="button" onclick="openConfirmModal(this, '¿Confirmas que la solución es satisfactoria y deseas cerrar esta reclamación?', 'Confirmar cierre', 'Cerrar reclamación', 'success')" class="rounded-full bg-brandGreen px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brandGreen/20 hover:bg-[#175b2f] transition">
                                 Cerrar reclamación
                             </button>
                         </form>
+                        {% endif %}
 
+                        {% if request.user.id == reclamacion.usuario_creador_id %}
                         <button type="button" onclick="document.getElementById('rejectReasonBox').classList.toggle('hidden')" class="rounded-full border border-red-600 bg-red-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-600/20 hover:bg-red-700 transition">
                             Rechazar
                         </button>
+                        {% endif %}
                     </div>
 
+                    {% if request.user.id == reclamacion.usuario_creador_id %}
                     <div id="rejectReasonBox" class="hidden mt-4 rounded-2xl border border-red-500/30 bg-red-950/10 p-4">
                         <form method="POST" action="{% url 'reclamacion_interna_detail' reclamacion.id_folio %}" class="space-y-3">
                             {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ return_url }}">
 
                             <div>
                                 <label class="block mb-2 text-sm font-medium text-slate-400">Motivo del rechazo (opcional)</label>
@@ -171,6 +192,7 @@
                             </div>
                         </form>
                     </div>
+                    {% endif %}
 
                     {% elif reclamacion.estatus_id == cerrado_id %}
 
@@ -182,42 +204,43 @@
                     {% else %}
 
                     <p class="text-slate-400 text-sm">
-                        La reclamación está siendo atendida por el área responsable. Podrás cerrarla cuando quede en estatus "Pendiente de validación".
+                        {% if puede_cerrar_reclamaciones %}
+                        La reclamación todavía no está pendiente de validación. Podrás cerrarla cuando el responsable cargue el Excel 8D actualizado y el PDF firmado.
+                        {% else %}
+                        La reclamación está siendo atendida por la persona responsable.
+                        {% endif %}
                     </p>
 
                     {% endif %}
                 </div>
                 {% endif %}
 
-                {% if request.user.area_id == reclamacion.area_responsable_id %}
+                {% if es_responsable %}
                 <div class="rounded-[2rem] border border-blue-500/30 bg-blue-950/10 p-6">
-                    <p class="text-[10px] font-black tracking-widest text-blue-400 uppercase mb-3">Panel del área responsable</p>
+                    <p class="text-[10px] font-black tracking-widest text-blue-400 uppercase mb-3">Panel del responsable</p>
 
                     {% if reclamacion.estatus_id == cerrado_id %}
 
                     <p class="text-slate-400 text-sm">
-                        Esta reclamación ya fue cerrada por el emisor. No se puede editar.
+                        Esta reclamación ya fue cerrada por personal autorizado. No se puede editar.
                     </p>
 
                     {% else %}
 
                     <form method="POST" action="{% url 'reclamacion_interna_detail' reclamacion.id_folio %}" enctype="multipart/form-data" class="space-y-5">
                         {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ return_url }}">
 
                         <div>
-                            <label class="block mb-2 text-sm font-medium text-slate-400">Acción correctiva</label>
-                            <textarea name="acciones_correctivas" rows="3" placeholder="Describe la acción correctiva aplicada..." class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">{{ reclamacion.accion_correctiva|default_if_none:"" }}</textarea>
+                            <label class="block mb-2 text-sm font-medium text-slate-400">Excel 8D actualizado</label>
+                            <input type="file" name="formato_8d" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-slate-300 file:mr-4 file:rounded-full file:border-0 file:bg-emerald-600 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white">
+                            <p class="mt-2 text-xs text-slate-500">Al cargar una nueva versión, se reemplazará la anterior. Excel máximo 10 MB.</p>
                         </div>
 
                         <div>
-                            <label class="block mb-2 text-sm font-medium text-slate-400">Evidencia de resolución (texto)</label>
-                            <textarea name="evidencia_resolucion" rows="3" placeholder="Describe la evidencia de la solución..." class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">{{ reclamacion.evidencia_resolucion|default_if_none:"" }}</textarea>
-                        </div>
-
-                        <div>
-                            <label class="block mb-2 text-sm font-medium text-slate-400">Evidencia en PDF (opcional)</label>
-                            <input type="file" name="evidence_files" multiple accept="application/pdf,.pdf" class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-slate-300 file:mr-4 file:rounded-full file:border-0 file:bg-blue-600 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-blue-700 file:cursor-pointer">
-                            <p class="mt-2 text-xs text-slate-500">Solo se aceptan archivos PDF para la evidencia de resolución.</p>
+                            <label class="block mb-2 text-sm font-medium text-slate-400">PDF firmado</label>
+                            <input type="file" name="evidencia_firma_pdf" accept=".pdf,application/pdf" class="w-full rounded-2xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-slate-300 file:mr-4 file:rounded-full file:border-0 file:bg-red-600 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white">
+                            <p class="mt-2 text-xs text-slate-500">Primero reemplaza el Excel 8D; después, en otro envío, adjunta el PDF firmado para mandarla a validación. PDF máximo 10 MB.</p>
                         </div>
 
                         <div class="flex justify-end pt-2">
@@ -231,7 +254,7 @@
                 </div>
                 {% endif %}
 
-                {% if request.user.id != reclamacion.usuario_creador_id and request.user.area_id != reclamacion.area_responsable_id %}
+                {% if request.user.id != reclamacion.usuario_creador_id and not es_responsable and not puede_cerrar_reclamaciones %}
                 <div class="rounded-2xl border border-slate-800 bg-slate-950/40 px-5 py-4 text-center">
                     <p class="text-slate-500 text-sm">
                         Estás viendo esta reclamación en modo solo lectura.

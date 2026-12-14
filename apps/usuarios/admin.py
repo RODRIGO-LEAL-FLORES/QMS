@@ -77,7 +77,6 @@ class RolAdmin(admin.ModelAdmin):
                 'reclamacion': 'Reclamacion',
                 'estatusreclamacioninterna': 'Estatus',
                 'evidenciareclamacioninterna': 'Evidencias',
-                'formatoreclamacioninterna': 'Formato oficial',
                 'prioridad': 'Prioridad',
                 'clasificacionscrap': 'Clasificaciones',
                 'defectoscrap': 'Defectos',
@@ -96,6 +95,7 @@ class RolAdmin(admin.ModelAdmin):
                 'tarjetaviajera': 'Tarjeta viajera',
                 'rol': 'Roles',
                 'usuario': 'Usuarios',
+                'reclamacioninterna': 'Reclamación interna',
                 'estatusliberacion': 'Estatus',
                 'liberacion': 'Liberacion',
                 'maquina': 'Maquinas',
@@ -108,13 +108,13 @@ class RolAdmin(admin.ModelAdmin):
                 'delete': 'Eliminar',
                 'view': 'Consultar',
                 'view_reportes': 'Consultar reportes',
+                'close_reclamacioninterna': 'Cerrar',
                 'export_scrap': 'Exportar registros',
                 'print_tarjetaviajera': 'Imprimir tarjetas',
                 'update_status_tarjetaviajera': 'Actualizar estatus',
                 'update_measurements_tarjetaviajera': 'Actualizar medidas',
                 'view_produccion_scrap': 'Consultar producción',
                 'change_produccion_scrap': 'Cambiar producción',
-                'delete_formatoreclamacioninterna': 'Eliminar formatos',
             }
             action_label = actions.get(action)
             if action.startswith('change_'):

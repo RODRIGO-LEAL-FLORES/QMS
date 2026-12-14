@@ -53,14 +53,15 @@ Cada submódulo cuenta con Agregar, Editar, Eliminar y Consultar:
 
 - **Estatus**: administrar los estados del proceso interno.
 - **Evidencias**: administrar las evidencias adjuntas.
-- **Formato oficial**: consultar y administrar el formato oficial.
 - **Prioridad**: administrar los niveles de prioridad.
 - **Reclamación interna**: administrar los registros principales de reclamaciones internas.
 
 Permisos especiales:
 
 - **Consultar reportes** (`view_reportes`): acceder a los reportes de reclamaciones internas.
-- **Eliminar formatos** (`delete_formatoreclamacioninterna`): eliminar el formato oficial. Es independiente de eliminar reclamaciones internas.
+- El alta permite seleccionar la fecha de emisión (hoy aparece por defecto), asignar un responsable individual con permiso de consulta y correo registrado, y adjuntar la ayuda visual en PDF y el formato 8D en Excel.
+- El responsable recibe la notificación por correo, primero reemplaza el Excel 8D completado y luego adjunta el PDF firmado; al estar ambos documentos, la reclamación pasa a validación.
+- Solo los roles **ADMIN** y **ENCARGADO QA** pueden consultar todas las reclamaciones internas y cerrar las que estén pendientes de validación. El emisor puede rechazar la resolución, pero no cerrar la reclamación salvo que tenga uno de esos roles.
 
 ## Scrap
 

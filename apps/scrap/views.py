@@ -50,7 +50,7 @@ def nombre_rol(user):
 
 def puede_editar_produccion_scrap(user):
     return (
-        nombre_rol(user) in ('ADMIN', 'ENCARGADO QS')
+        nombre_rol(user) in ('ADMIN', 'ENCARGADO QA')
         and tiene_permiso(user, 'scrap.change_produccion_scrap')
     )
 
@@ -188,7 +188,7 @@ def scrap_ticket_notification(registro):
     usuarios=Usuario.objects.filter(
         is_active=True,
         area__nombre__iexact='Calidad',
-        rol__nombre__in=('ADMIN', 'ENCARGADO QS'),
+        rol__nombre__in=('ADMIN', 'ENCARGADO QA'),
     ).exclude(email__isnull=True).exclude(email='').distinct()
     destinatarios=list(usuarios.values_list('email',flat=True))
     if not destinatarios:return

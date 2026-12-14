@@ -125,8 +125,8 @@
         <!-- Fondo general, excepto en inicio -->
             {% block page_background %}
             <div id="page-background"
-                class="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat pointer-events-none"
-                style="background-image: url('/static/VCLAMINATIONS1.jpg');">
+                class="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat pointer-events-none">
+                <!-- style="background-image: url('/static/VCLAMINATIONS.jpg');"> -->
             </div>
             {% endblock %}
 
@@ -241,6 +241,33 @@
         const menuBackdrop = document.getElementById('menu-backdrop');
         const line1 = document.getElementById('line1');
         const line2 = document.getElementById('line2');
+        const menuSearch = document.getElementById('menu-search');
+
+        menuSearch?.addEventListener('input', () => {
+            const query = menuSearch.value.trim().toLocaleLowerCase();
+
+            sideMenu?.querySelectorAll('[data-menu-group]').forEach(group => {
+                const summary = group.querySelector('summary');
+                const summaryMatches = summary?.textContent.toLocaleLowerCase().includes(query);
+                const items = Array.from(group.querySelectorAll('.menu-subitem'));
+                const matchingItems = items.filter(item =>
+                    item.textContent.toLocaleLowerCase().includes(query)
+                );
+
+                group.classList.toggle(
+                    'hidden',
+                    Boolean(query) && !summaryMatches && matchingItems.length === 0
+                );
+                items.forEach(item => {
+                    item.classList.toggle(
+                        'hidden',
+                        Boolean(query) && !summaryMatches && !matchingItems.includes(item)
+                    );
+                });
+
+                if (query && !group.classList.contains('hidden')) group.open = true;
+            });
+        });
 
         const menuSupportsHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
         let menuIsPinned = false;
@@ -251,7 +278,7 @@
             clearTimeout(menuCloseTimer);
             if (pin) menuIsPinned = true;
 
-            sideMenu.classList.remove('translate-x-full');
+            sideMenu.classList.remove('-translate-x-full');
             line1?.classList.add('rotate-45', 'translate-y-[3px]');
             line2?.classList.add('-rotate-45', '-translate-y-[3px]');
 
@@ -266,13 +293,13 @@
         function closeMenu(force = false) {
             if (menuIsPinned && !force) return;
             menuIsPinned = false;
-            sideMenu?.classList.add('translate-x-full');
+            sideMenu?.classList.add('-translate-x-full');
             menuBackdrop?.classList.add('opacity-0');
             line1?.classList.remove('rotate-45', 'translate-y-[3px]');
             line2?.classList.remove('-rotate-45', '-translate-y-[3px]');
 
             setTimeout(() => {
-                if (!menuIsPinned && sideMenu?.classList.contains('translate-x-full')) {
+                if (!menuIsPinned && sideMenu?.classList.contains('-translate-x-full')) {
                     menuBackdrop?.classList.add('hidden');
                 }
             }, 300);

@@ -18,10 +18,6 @@ estatus_consulta = views.requiere_permiso_submodulo('reclamaciones_internas.view
 estatus_agregar = views.requiere_permiso_submodulo('reclamaciones_internas.add_estatusreclamacioninterna')
 estatus_editar = views.requiere_permiso_submodulo('reclamaciones_internas.change_estatusreclamacioninterna')
 estatus_eliminar = views.requiere_permiso_submodulo('reclamaciones_internas.delete_estatusreclamacioninterna')
-formato_consulta = views.requiere_permiso_submodulo('reclamaciones_internas.view_formatoreclamacioninterna')
-formato_editar = views.requiere_permiso_submodulo('reclamaciones_internas.change_formatoreclamacioninterna')
-formato_eliminar = views.requiere_permiso_submodulo('reclamaciones_internas.delete_formatoreclamacioninterna')
-
 urlpatterns = [
     path('', operacion(views.reclamaciones_internas), name='reclamaciones_int'),
     path('nuevo/', operacion(views.reclamaciones_internas_create), name='reclamaciones_internas_create'),
@@ -31,10 +27,6 @@ urlpatterns = [
     path('seguimiento/', operacion(views.seguimiento_reclamaciones_internas), name='seguimiento_reclamaciones_internas'),
     path('por-cerrar/', operacion(views.reclamaciones_por_cerrar), name='reclamaciones_por_cerrar'),
     path('detalle/<int:item_id>/', operacion(views.reclamacion_interna_detail), name='reclamacion_interna_detail'),
-    path('formato/', formato_consulta(views.formato_reclamacion_interna), name='formato_reclamacion_interna'),
-    path('formato/editar/<int:item_id>/', formato_editar(views.formato_reclamacion_interna_editar), name='formato_reclamacion_interna_editar'),
-    path('formato/eliminar/<int:item_id>/', formato_eliminar(views.formato_reclamacion_interna_eliminar), name='formato_reclamacion_interna_eliminar'),
-
     path('prioridades/', prioridades_consulta(views.prioridades), name='prioridades'),
     path('prioridades/crear/', prioridades_agregar(views.prioridad_crear), name='prioridad_crear'),
     path('prioridades/editar/<int:item_id>/', prioridades_editar(views.prioridad_editar), name='prioridad_editar'),

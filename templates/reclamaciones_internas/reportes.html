@@ -16,15 +16,24 @@
         </a>
     </div>
 
-    <form method="GET" action="{% url 'reportes_reclamaciones_internas' %}" class="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4 bg-[#020f14]/90 border border-slate-800/80 rounded-2xl p-4">
+    <form method="GET" action="{% url 'reportes_reclamaciones_internas' %}" class="grid grid-cols-1 md:grid-cols-6 gap-3 mb-4 bg-[#020f14]/90 border border-slate-800/80 rounded-2xl p-4">
 
         <input type="text" name="search" value="{{ search_query }}" placeholder="Buscar folio..." class="col-span-1 md:col-span-2 rounded-xl bg-slate-900/60 border border-slate-700 text-white text-sm px-3 py-2 focus:outline-none focus:border-emerald-500">
 
+        <select name="responsable" class="rounded-xl bg-slate-900/60 border border-slate-700 text-white text-sm px-3 py-2">
+            <option value="">Todos los responsables</option>
+            {% for responsable in responsables %}
+            <option value="{{ responsable.id }}" {% if selected_responsable|stringformat:"s" == responsable.id|stringformat:"s" %}selected{% endif %}>
+                {{ responsable.nombre|default:responsable.username }}
+            </option>
+            {% endfor %}
+        </select>
+
         <select name="area" class="rounded-xl bg-slate-900/60 border border-slate-700 text-white text-sm px-3 py-2">
             <option value="">Todas las áreas</option>
-            {% for a in areas %}
-            <option value="{{ a.id_area }}" {% if selected_area|stringformat:"s" == a.id_area|stringformat:"s" %}selected{% endif %}>
-                {{ a.nombre }}
+            {% for area in areas %}
+            <option value="{{ area.id_area }}" {% if selected_area|stringformat:"s" == area.id_area|stringformat:"s" %}selected{% endif %}>
+                {{ area.nombre }}
             </option>
             {% endfor %}
         </select>
@@ -34,6 +43,15 @@
             {% for p in prioridades %}
             <option value="{{ p.id_prioridad }}" {% if selected_prioridad|stringformat:"s" == p.id_prioridad|stringformat:"s" %}selected{% endif %}>
                 {{ p.Prioridad }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <select name="defecto" class="rounded-xl bg-slate-900/60 border border-slate-700 text-white text-sm px-3 py-2">
+            <option value="">Todos los defectos</option>
+            {% for defecto in defectos %}
+            <option value="{{ defecto.id_defecto }}" {% if selected_defecto|stringformat:"s" == defecto.id_defecto|stringformat:"s" %}selected{% endif %}>
+                {{ defecto.descripcion }}
             </option>
             {% endfor %}
         </select>
@@ -52,7 +70,15 @@
             <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}" class="w-full rounded-xl bg-slate-900/60 border border-slate-700 text-white text-sm px-2 py-2">
         </div>
 
-        <div class="col-span-1 md:col-span-3 flex justify-end gap-2 mt-2">
+        <div class="col-span-1 md:col-span-6 flex justify-end items-center gap-2 mt-2">
+            <a href="{% url 'reportes_exportar_csv' %}?search={{ search_query|urlencode }}&responsable={{ selected_responsable|default:'' }}&area={{ selected_area|default:'' }}&defecto={{ selected_defecto|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
+               class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 border border-emerald-500 text-slate-950 text-sm font-bold hover:bg-emerald-400 transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+                </svg>
+                Exportar CSV
+            </a>
+
             <a href="{% url 'reportes_reclamaciones_internas' %}" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:text-white">
                 Limpiar
             </a>
@@ -63,19 +89,41 @@
         </div>
     </form>
 
-    <div class="flex flex-wrap justify-end gap-2 mb-4">
+    <section class="mb-6">
+        <div class="mb-3">
+            <p class="text-[10px] uppercase tracking-widest text-slate-500">Análisis</p>
+            <h2 class="text-xl font-bold text-white">Gráficas del reporte</h2>
+        </div>
 
-        <a href="{% url 'reportes_exportar_csv' %}?search={{ search_query|urlencode }}&area={{ selected_area|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
-   class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 border border-emerald-500 text-slate-950 text-sm font-bold hover:bg-emerald-400 transition-colors">
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div class="bg-[#020f14]/90 border border-slate-800/80 rounded-2xl p-5">
+                <h3 class="text-sm font-bold text-white mb-4">Reclamaciones por estatus</h3>
+                <div class="relative h-72"><canvas id="graficaEstatus"></canvas></div>
+            </div>
 
-    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
-    </svg>
+            <div class="bg-[#020f14]/90 border border-slate-800/80 rounded-2xl p-5">
+                <h3 class="text-sm font-bold text-white mb-4">Reclamaciones por prioridad</h3>
+                <div class="relative h-72"><canvas id="graficaPrioridades"></canvas></div>
+            </div>
 
-    Exportar CSV
-</a>
+            <div class="bg-[#020f14]/90 border border-slate-800/80 rounded-2xl p-5">
+                <h3 class="text-sm font-bold text-white mb-4">Top 3 responsables</h3>
+                <div class="relative h-72"><canvas id="graficaResponsables"></canvas></div>
+            </div>
 
-    </div>
+            <div class="bg-[#020f14]/90 border border-slate-800/80 rounded-2xl p-5">
+                <h3 class="text-sm font-bold text-white mb-4">Top 3 áreas</h3>
+                <div class="relative h-72"><canvas id="graficaAreas"></canvas></div>
+            </div>
+
+            <div class="bg-[#020f14]/90 border border-slate-800/80 rounded-2xl p-5">
+                <h3 class="text-sm font-bold text-white mb-4">Top 3 defectos</h3>
+                <div class="relative h-72"><canvas id="graficaDefectos"></canvas></div>
+            </div>
+        </div>
+    </section>
+
+    {{ graficas|json_script:"datosGraficasReclamacionesInternas" }}
 
     <div class="overflow-x-auto rounded-2xl border border-slate-800/80">
         <table class="min-w-full text-sm text-left">
@@ -84,24 +132,24 @@
                 <tr>
                     <th class="px-4 py-3">Folio</th>
                     <th class="px-4 py-3">Emisor</th>
-                    <th class="px-4 py-3">Área</th>
+                    <th class="px-4 py-3">Defecto</th>
+                    <th class="px-4 py-3">Responsable</th>
                     <th class="px-4 py-3">Prioridad</th>
                     <th class="px-4 py-3">Estatus</th>
                     <th class="px-4 py-3">Emisión</th>
                     <th class="px-4 py-3">Compromiso</th>
                     <th class="px-4 py-3">Cierre</th>
                     <th class="px-4 py-3">Retraso</th>
-                    <th class="px-4 py-3">Evidencia</th>
                 </tr>
             </thead>
 
             <tbody class="divide-y divide-slate-800/60">
 
-                {% for r in items %}
-                <tr class="hover:bg-slate-900/40">
+                {% for r, dias in items_con_retraso %}
+                <tr class="{% if dias > 0 %}bg-red-500/10 hover:bg-red-500/20{% else %}hover:bg-slate-900/40{% endif %}">
 
                     <td class="px-4 py-3 font-bold text-white">
-                        <a href="{% url 'reclamacion_interna_detail' r.id_folio %}" class="hover:text-emerald-400">
+                        <a href="{% url 'reclamacion_interna_detail' r.id_folio %}?next={{ request.get_full_path|urlencode }}" class="hover:text-emerald-400">
                             #{{ r.id_folio }}
                         </a>
                     </td>
@@ -111,7 +159,13 @@
                     </td>
 
                     <td class="px-4 py-3 text-slate-300">
-                        {% if r.area_responsable %}
+                        {% if r.defecto %}{{ r.defecto.descripcion }}{% else %}-{% endif %}
+                    </td>
+
+                    <td class="px-4 py-3 text-slate-300">
+                        {% if r.responsable %}
+                            {{ r.responsable.nombre|default:r.responsable.username }}
+                        {% elif r.area_responsable %}
                             {{ r.area_responsable.nombre }}
                         {% else %}
                             -
@@ -178,32 +232,11 @@
                     </td>
 
                     <td class="px-4 py-3">
-                        {% for folio, dias in retraso_map.items %}
-                            {% if folio == r.id_folio %}
-                                {% if dias > 0 %}
-                                <span class="font-semibold text-red-400">{{ dias }}</span>
-                                {% else %}
-                                <span class="text-slate-400">{{ dias }}</span>
-                                {% endif %}
-                            {% endif %}
-                        {% endfor %}
-                    </td>
-
-                    <td class="px-4 py-3">
-                        {% with evidencias=r.evidencias.all %}
-                            {% if evidencias %}
-                            <a href="{{ evidencias.0.archivo.url }}" target="_blank" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600/20 border border-red-600/50 text-red-400 text-xs font-semibold hover:bg-red-600/30 transition">
-
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v6m0 0l-2.5-2.5M12 13l2.5-2.5M5 19h14a2 2 0 002-2V7l-4-4H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                                </svg>
-
-                                Ver PDF
-                            </a>
-                            {% else %}
-                            <span class="text-xs text-slate-500">Sin PDF</span>
-                            {% endif %}
-                        {% endwith %}
+                        {% if dias > 0 %}
+                        <span class="font-semibold text-red-400">{{ dias }}</span>
+                        {% else %}
+                        <span class="text-slate-400">{{ dias }}</span>
+                        {% endif %}
                     </td>
 
                 </tr>
@@ -230,7 +263,7 @@
         <div class="flex flex-wrap gap-1">
 
             {% if page_obj.has_previous %}
-            <a href="?page={{ page_obj.previous_page_number }}&search={{ search_query|urlencode }}&area={{ selected_area|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
+            <a href="?page={{ page_obj.previous_page_number }}&search={{ search_query|urlencode }}&responsable={{ selected_responsable|default:'' }}&area={{ selected_area|default:'' }}&defecto={{ selected_defecto|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
                class="px-3 py-1.5 rounded-lg bg-slate-900/60 hover:bg-slate-800">
                 ←
             </a>
@@ -243,7 +276,7 @@
                 </span>
 
                 {% elif n >= page_obj.number|add:"-2" and n <= page_obj.number|add:"2" %}
-                <a href="?page={{ n }}&search={{ search_query|urlencode }}&area={{ selected_area|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
+                <a href="?page={{ n }}&search={{ search_query|urlencode }}&responsable={{ selected_responsable|default:'' }}&area={{ selected_area|default:'' }}&defecto={{ selected_defecto|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
                    class="px-3 py-1.5 rounded-lg bg-slate-900/60 hover:bg-slate-800">
                     {{ n }}
                 </a>
@@ -251,7 +284,7 @@
             {% endfor %}
 
             {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}&search={{ search_query|urlencode }}&area={{ selected_area|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
+            <a href="?page={{ page_obj.next_page_number }}&search={{ search_query|urlencode }}&responsable={{ selected_responsable|default:'' }}&area={{ selected_area|default:'' }}&defecto={{ selected_defecto|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
                class="px-3 py-1.5 rounded-lg bg-slate-900/60 hover:bg-slate-800">
                 →
             </a>
@@ -262,4 +295,111 @@
     {% endif %}
 
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        const nodo = document.getElementById('datosGraficasReclamacionesInternas');
+        if (!nodo || typeof Chart === 'undefined') return;
+
+        const datos = JSON.parse(nodo.textContent);
+        const baseOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    labels: {
+                        color: '#111827',
+                        boxWidth: 12,
+                        boxHeight: 12,
+                        padding: 12,
+                        font: { size: 11 }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function (context) {
+                            return ` ${context.label}: ${context.raw} reclamaciones`;
+                        }
+                    }
+                }
+            }
+        };
+
+        function construir(canvasId, items, tipo, colores) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+
+            const etiquetas = items.length ? items.map(item => item.nombre) : ['Sin datos'];
+            const valores = items.length ? items.map(item => item.total) : [0];
+            const datasets = [{
+                label: 'Reclamaciones',
+                data: valores,
+                backgroundColor: colores,
+                borderColor: Array.isArray(colores) ? colores : [colores],
+                borderWidth: 1,
+                borderRadius: tipo === 'bar' ? 5 : 0,
+                maxBarThickness: tipo === 'bar' ? 24 : undefined,
+                tension: 0.25,
+                fill: tipo === 'line'
+            }];
+
+            const opciones = JSON.parse(JSON.stringify(baseOptions));
+            if (tipo === 'bar') {
+                opciones.indexAxis = 'y';
+                opciones.plugins.legend.display = false;
+                opciones.scales = {
+                    x: {
+                        beginAtZero: true,
+                        ticks: { precision: 0, color: '#111827', font: { size: 11 } },
+                        grid: { color: 'rgba(148,163,184,.12)' }
+                    },
+                    y: {
+                        ticks: {
+                            color: '#111827',
+                            font: { size: 11 },
+                            autoSkip: false,
+                            callback: function (value) {
+                                const etiqueta = this.getLabelForValue(value);
+                                return etiqueta;
+                            }
+                        },
+                        grid: { display: false }
+                    }
+                };
+            } else if (tipo === 'line') {
+                opciones.plugins.legend.display = false;
+                opciones.scales = {
+                    x: {
+                        ticks: { color: '#111827' },
+                        grid: { color: 'rgba(148,163,184,.12)' }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(148,163,184,.12)' }
+                    }
+                };
+            } else {
+                opciones.plugins.legend.position = 'bottom';
+            }
+
+            new Chart(canvas, {
+                type: tipo,
+                data: { labels: etiquetas, datasets: datasets },
+                options: opciones
+            });
+        }
+
+        construir('graficaEstatus', datos.estatus || [], 'doughnut',
+            ['#34d399', '#fbbf24', '#60a5fa', '#f87171', '#a78bfa', '#22d3ee', '#94a3b8']);
+        construir('graficaPrioridades', datos.prioridades || [], 'doughnut',
+            ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#a78bfa', '#22d3ee']);
+        construir('graficaResponsables', datos.responsables || [], 'bar',
+            '#c084fc');
+        construir('graficaAreas', datos.areas || [], 'bar',
+            '#60a5fa');
+        construir('graficaDefectos', datos.defectos || [], 'bar',
+            '#f97316');
+    })();
+</script>
 {% endblock %}

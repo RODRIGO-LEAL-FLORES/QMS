@@ -40,6 +40,19 @@ class ReclamacionInterna(models.Model):
     id_folio = models.AutoField(primary_key=True)
 
     # --------------------------------------------------------
+    # Defecto
+    # --------------------------------------------------------
+
+    defecto = models.ForeignKey(
+        'reclamaciones.Defecto',
+        on_delete=models.PROTECT,
+        db_column='id_defecto',
+        related_name='reclamaciones_internas',
+        null=True,
+        blank=True,
+    )
+
+    # --------------------------------------------------------
     # Prioridad
     # --------------------------------------------------------
 
@@ -73,8 +86,17 @@ class ReclamacionInterna(models.Model):
         blank=True
     )
 
+    responsable = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column='id_responsable',
+        related_name='reclamaciones_internas_asignadas'
+    )
+
     # --------------------------------------------------------
-    # Área responsable
+    # Área histórica del responsable
     # --------------------------------------------------------
 
     area_responsable = models.ForeignKey(
@@ -121,7 +143,24 @@ class ReclamacionInterna(models.Model):
         default=0
     )
 
-    evidencia_resolucion = models.TextField(
+    ayuda_visual_pdf = models.FileField(
+        upload_to='reclamaciones_internas/ayudas_visuales/',
+        null=True,
+        blank=True
+    )
+
+    formato_8d = models.FileField(
+        upload_to='reclamaciones_internas/formatos_8d/',
+        null=True,
+        blank=True
+    )
+
+    formato_8d_actualizado = models.BooleanField(
+        default=False
+    )
+
+    evidencia_firma_pdf = models.FileField(
+        upload_to='reclamaciones_internas/firmas/',
         null=True,
         blank=True
     )
@@ -131,15 +170,11 @@ class ReclamacionInterna(models.Model):
         blank=True
     )
 
-    accion_correctiva = models.TextField(
-        null=True,
-        blank=True
-    )
-
     class Meta:
         db_table = 'reclamaciones_internas'
         permissions = [
             ('view_reportes', 'Puede consultar reportes de reclamaciones internas'),
+            ('close_reclamacioninterna', 'Puede cerrar reclamaciones internas'),
         ]
 
     # --------------------------------------------------------
@@ -193,37 +228,3 @@ class EvidenciaReclamacionInterna(models.Model):
 
     def __str__(self):
         return self.archivo.name
-
-
-# ============================================================
-# FORMATO CONTROLADO DE RECLAMACION INTERNA
-# ============================================================
-
-class FormatoReclamacionInterna(models.Model):
-
-    nombre = models.CharField(max_length=150)
-    codigo = models.CharField(max_length=50)
-    revision = models.CharField(max_length=20)
-    descripcion = models.TextField(blank=True, null=True)
-    archivo = models.FileField(upload_to='reclamaciones_internas/formatos/')
-    archivo_editable = models.FileField(
-        upload_to='reclamaciones_internas/formatos/editables/',
-        null=True,
-        blank=True
-    )
-    fecha_publicacion = models.DateField()
-    actualizado_por = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='formatos_reclamaciones_internas_actualizados'
-    )
-    actualizado_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = 'formatos_reclamaciones_internas'
-        ordering = ['-fecha_publicacion', '-actualizado_at']
-
-    def __str__(self):
-        return f'{self.codigo} - {self.nombre} (Rev. {self.revision})'
