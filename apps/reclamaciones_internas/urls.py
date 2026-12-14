@@ -44,6 +44,7 @@ urlpatterns = [
     path('estatus/eliminar/<int:item_id>/', estatus_eliminar(views.estatus_eliminar), name='estatus_eliminar'),
 
     path('reportes/', views.reportes_reclamaciones_internas, name='reportes_reclamaciones_internas'),
+    path('reportes/excel/', views.reportes_exportar_excel, name='reportes_exportar_excel'),
     path('reportes/csv/', views.reportes_exportar_csv, name='reportes_exportar_csv'),
 ]
 

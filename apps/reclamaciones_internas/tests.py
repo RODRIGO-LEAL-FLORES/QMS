@@ -1,18 +1,79 @@
+from io import BytesIO
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test import override_settings
 from django.urls import reverse
+from openpyxl import load_workbook
 
 from apps.reclamaciones.models import Defecto
 from apps.usuarios.models import Rol
 from .models import EstatusReclamacionInterna, Prioridad, ReclamacionInterna
+from .views import (
+    construir_graficas_reclamaciones_internas,
+    crear_libro_excel_reclamaciones_internas,
+)
+
+
+class ExportarReclamacionesInternasExcelTests(SimpleTestCase):
+    def crear_reclamacion(self, folio, estatus):
+        return SimpleNamespace(
+            id_folio=folio,
+            emisor='Calidad',
+            defecto=SimpleNamespace(descripcion='Falla de paso'),
+            responsable=SimpleNamespace(nombre='Ana', username='ana'),
+            area_responsable=SimpleNamespace(nombre='Calidad'),
+            prioridad=SimpleNamespace(Prioridad='Alta'),
+            estatus=SimpleNamespace(descripcion=estatus),
+            fecha_emision=date(2026, 12, 1),
+            fecha_compromiso=date(2026, 12, 5),
+            fecha_cierre=None,
+            ayuda_visual_pdf=SimpleNamespace(name='ayuda.pdf'),
+            formato_8d=SimpleNamespace(name='formato.xlsx'),
+            evidencia_firma_pdf=SimpleNamespace(name='firmado.pdf'),
+        )
+
+    def test_excel_includes_filtered_rows_and_all_report_charts(self):
+        reclamaciones = [
+            self.crear_reclamacion(2, 'En proceso'),
+            self.crear_reclamacion(1, 'Cerrado'),
+        ]
+        graficas = construir_graficas_reclamaciones_internas(reclamaciones)
+
+        with patch(
+            'apps.reclamaciones_internas.views.calcular_dias_retraso',
+            return_value=3,
+        ):
+            workbook = crear_libro_excel_reclamaciones_internas(
+                reclamaciones,
+                graficas,
+            )
+            output = BytesIO()
+            workbook.save(output)
+
+        exported = load_workbook(BytesIO(output.getvalue()))
+        self.assertEqual(exported.sheetnames, ['Resumen', 'Reclamaciones', 'Datos gráficas'])
+        self.assertEqual(len(exported['Resumen']._charts), 5)
+        for chart in exported['Resumen']._charts:
+            self.assertIsNone(chart.dLbls)
+        self.assertEqual(exported['Reclamaciones']['A2'].value, 2)
+        self.assertEqual(exported['Reclamaciones']['J2'].value, 3)
+        self.assertEqual(exported['Datos gráficas']['A3'].value, 'En proceso')
+        self.assertEqual(exported['Datos gráficas']['C3'].value, 'En proceso (1)')
+
+    def test_excel_creates_charts_when_filters_return_no_rows(self):
+        graficas = construir_graficas_reclamaciones_internas([])
+        workbook = crear_libro_excel_reclamaciones_internas([], graficas)
+
+        self.assertEqual(len(workbook['Resumen']._charts), 5)
+        self.assertEqual(workbook['Datos gráficas']['A3'].value, 'Sin datos')
 
 
 class CierreReclamacionesInternasTests(TestCase):

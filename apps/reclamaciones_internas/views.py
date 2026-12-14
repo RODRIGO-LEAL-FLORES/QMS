@@ -20,6 +20,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from functools import wraps
+from openpyxl import Workbook
+from openpyxl.chart import BarChart, DoughnutChart, Reference
+from openpyxl.styles import Alignment, Font, PatternFill
 from apps.areas.models import Area
 from core.user_messages import mensaje_error_guardado
 from apps.usuarios.permissions import tiene_permiso, usuarios_con_permiso
@@ -1069,49 +1072,42 @@ def _reportes_filtered_query(request):
 
     return queryset.order_by('-id_folio')
 
-@login_required
-def reportes_reclamaciones_internas(request):
-    if not tiene_permiso(request.user, 'reclamaciones_internas.view_reportes'):
-        messages.error(request, 'No tienes permisos para consultar reportes.')
-        return redirect('home')
 
-    queryset = _reportes_filtered_query(request)
+def construir_graficas_reclamaciones_internas(reclamaciones):
+    estado_counter = Counter()
+    prioridad_counter = Counter()
+    responsable_counter = Counter()
+    area_counter = Counter()
+    defecto_counter = Counter()
 
-    paginator = Paginator(queryset, 20)
-    page_obj = paginator.get_page(request.GET.get('page'))
+    for reclamacion in reclamaciones:
+        estado_counter[
+            reclamacion.estatus.descripcion if reclamacion.estatus else 'Sin estatus'
+        ] += 1
+        prioridad_counter[
+            reclamacion.prioridad.Prioridad if reclamacion.prioridad else 'Sin prioridad'
+        ] += 1
+        responsable_counter[
+            (
+                reclamacion.responsable.nombre or reclamacion.responsable.username
+                if reclamacion.responsable
+                else (
+                    reclamacion.area_responsable.nombre
+                    if reclamacion.area_responsable
+                    else 'Sin responsable'
+                )
+            )
+        ] += 1
+        area_counter[
+            reclamacion.area_responsable.nombre
+            if reclamacion.area_responsable
+            else 'Sin área'
+        ] += 1
+        defecto_counter[
+            reclamacion.defecto.descripcion if reclamacion.defecto else 'Sin defecto'
+        ] += 1
 
-    items_con_retraso = [
-        (reclamacion, calcular_dias_retraso(reclamacion))
-        for reclamacion in page_obj.object_list
-    ]
-
-    estado_counter = Counter(
-        r.estatus.descripcion if r.estatus else 'Sin estatus'
-        for r in queryset
-    )
-    prioridad_counter = Counter(
-        r.prioridad.Prioridad if r.prioridad else 'Sin prioridad'
-        for r in queryset
-    )
-    responsable_counter = Counter(
-        (
-            r.responsable.nombre or r.responsable.username
-            if r.responsable
-            else (r.area_responsable.nombre if r.area_responsable else 'Sin responsable')
-        )
-        for r in queryset
-    )
-
-    area_counter = Counter(
-        r.area_responsable.nombre if r.area_responsable else 'Sin área'
-        for r in queryset
-    )
-    defecto_counter = Counter(
-        r.defecto.descripcion if r.defecto else 'Sin defecto'
-        for r in queryset
-    )
-
-    graficas = {
+    return {
         'estatus': [
             {'nombre': nombre, 'total': total}
             for nombre, total in estado_counter.most_common()
@@ -1134,6 +1130,155 @@ def reportes_reclamaciones_internas(request):
         ],
     }
 
+
+def crear_libro_excel_reclamaciones_internas(reclamaciones, graficas):
+    workbook = Workbook()
+    resumen = workbook.active
+    resumen.title = 'Resumen'
+    resumen.sheet_view.showGridLines = False
+    resumen.merge_cells('A1:N1')
+    resumen['A1'] = 'Reporte de reclamaciones internas'
+    resumen['A1'].font = Font(size=16, bold=True, color='FFFFFF')
+    resumen['A1'].fill = PatternFill('solid', fgColor='17365D')
+    resumen['A2'] = f'Generado: {datetime.now():%d/%m/%Y %H:%M}'
+
+    registros = workbook.create_sheet('Reclamaciones')
+    registros.sheet_view.showGridLines = False
+    encabezados = [
+        'Folio',
+        'Emisor',
+        'Defecto',
+        'Responsable',
+        'Prioridad',
+        'Estatus',
+        'Fecha Emisión',
+        'Fecha Compromiso',
+        'Fecha Cierre',
+        'Días Retraso',
+        'Alerta de calidad PDF',
+        'Formato 8D Excel',
+        'PDF firmado',
+    ]
+    registros.append(encabezados)
+
+    for reclamacion in reclamaciones:
+        responsable = (
+            reclamacion.responsable.nombre or reclamacion.responsable.username
+            if reclamacion.responsable
+            else (
+                reclamacion.area_responsable.nombre
+                if reclamacion.area_responsable
+                else ''
+            )
+        )
+        registros.append([
+            reclamacion.id_folio,
+            reclamacion.emisor or '',
+            reclamacion.defecto.descripcion if reclamacion.defecto else '',
+            responsable,
+            reclamacion.prioridad.Prioridad if reclamacion.prioridad else '',
+            reclamacion.estatus.descripcion if reclamacion.estatus else '',
+            reclamacion.fecha_emision,
+            reclamacion.fecha_compromiso,
+            reclamacion.fecha_cierre,
+            calcular_dias_retraso(reclamacion),
+            reclamacion.ayuda_visual_pdf.name if reclamacion.ayuda_visual_pdf else '',
+            reclamacion.formato_8d.name if reclamacion.formato_8d else '',
+            reclamacion.evidencia_firma_pdf.name if reclamacion.evidencia_firma_pdf else '',
+        ])
+
+    header_fill = PatternFill('solid', fgColor='17365D')
+    for cell in registros[1]:
+        cell.font = Font(bold=True, color='FFFFFF')
+        cell.fill = header_fill
+        cell.alignment = Alignment(horizontal='center')
+
+    registros.freeze_panes = 'A2'
+    registros.auto_filter.ref = registros.dimensions
+    for column, width in {
+        'A': 10, 'B': 22, 'C': 25, 'D': 28, 'E': 18, 'F': 24,
+        'G': 17, 'H': 18, 'I': 17, 'J': 14, 'K': 38, 'L': 38, 'M': 38,
+    }.items():
+        registros.column_dimensions[column].width = width
+    for row in registros.iter_rows(min_row=2, min_col=7, max_col=9):
+        for cell in row:
+            cell.number_format = 'dd/mm/yyyy'
+
+    datos = workbook.create_sheet('Datos gráficas')
+    datos.sheet_view.showGridLines = False
+    fuentes = [
+        ('Estatus', 'estatus', 1, 'doughnut', 'A4'),
+        ('Prioridades', 'prioridades', 4, 'doughnut', 'H4'),
+        ('Top responsables', 'responsables', 7, 'bar', 'A20'),
+        ('Top áreas', 'areas', 10, 'bar', 'H20'),
+        ('Top defectos', 'defectos', 13, 'bar', 'A36'),
+    ]
+
+    for titulo, clave, columna, tipo, posicion in fuentes:
+        datos.cell(row=1, column=columna, value=titulo)
+        datos.cell(row=2, column=columna, value='Categoría')
+        datos.cell(row=2, column=columna + 1, value='Cantidad')
+        datos.cell(row=2, column=columna + 2, value='Etiqueta de gráfica')
+        filas = graficas[clave] or [{'nombre': 'Sin datos', 'total': 0}]
+        for indice, item in enumerate(filas, start=3):
+            datos.cell(row=indice, column=columna, value=item['nombre'])
+            datos.cell(row=indice, column=columna + 1, value=item['total'])
+            datos.cell(
+                row=indice,
+                column=columna + 2,
+                value=f"{item['nombre']} ({item['total']})",
+            )
+
+        chart = DoughnutChart() if tipo == 'doughnut' else BarChart()
+        chart.title = titulo
+        chart.style = 10
+        chart.height = 8
+        chart.width = 13
+        chart.add_data(
+            Reference(datos, min_col=columna + 1, min_row=2, max_row=2 + len(filas)),
+            titles_from_data=True,
+        )
+        chart.set_categories(
+            Reference(datos, min_col=columna + 2, min_row=3, max_row=2 + len(filas))
+        )
+        if tipo == 'doughnut':
+            chart.holeSize = 55
+            chart.legend.position = 'b'
+        else:
+            chart.type = 'bar'
+            chart.grouping = 'clustered'
+            chart.legend = None
+            chart.x_axis.title = 'Cantidad'
+            chart.y_axis.title = 'Categoría'
+        resumen.add_chart(chart, posicion)
+
+    for cell in datos[1] + datos[2]:
+        if cell.value:
+            cell.font = Font(bold=True, color='FFFFFF')
+            cell.fill = header_fill
+
+    workbook.active = 0
+    return workbook
+
+
+@login_required
+def reportes_reclamaciones_internas(request):
+    if not tiene_permiso(request.user, 'reclamaciones_internas.view_reportes'):
+        messages.error(request, 'No tienes permisos para consultar reportes.')
+        return redirect('home')
+
+    queryset = _reportes_filtered_query(request)
+
+    paginator = Paginator(queryset, 20)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    items_con_retraso = [
+        (reclamacion, calcular_dias_retraso(reclamacion))
+        for reclamacion in page_obj.object_list
+    ]
+
+    graficas = construir_graficas_reclamaciones_internas(queryset)
+
     return render(request, 'reclamaciones_internas/reportes.html', {
         'items': page_obj.object_list,
         'items_con_retraso': items_con_retraso,
@@ -1155,6 +1300,28 @@ def reportes_reclamaciones_internas(request):
         'search_query': request.GET.get('search', ''),
         'today': date.today()
     })
+
+
+@login_required
+def reportes_exportar_excel(request):
+    if not tiene_permiso(request.user, 'reclamaciones_internas.view_reportes'):
+        messages.error(request, 'No tienes permisos para consultar reportes.')
+        return redirect('home')
+
+    reclamaciones = list(_reportes_filtered_query(request))
+    graficas = construir_graficas_reclamaciones_internas(reclamaciones)
+    workbook = crear_libro_excel_reclamaciones_internas(reclamaciones, graficas)
+
+    output = io.BytesIO()
+    workbook.save(output)
+    filename = f"reporte_reclamaciones_internas_{datetime.now():%Y%m%d_%H%M}.xlsx"
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
 
 @login_required
 def reportes_exportar_csv(request):

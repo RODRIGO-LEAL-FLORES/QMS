@@ -71,11 +71,16 @@
         </div>
 
         <div class="col-span-1 md:col-span-6 flex justify-end items-center gap-2 mt-2">
-            <a href="{% url 'reportes_exportar_csv' %}?search={{ search_query|urlencode }}&responsable={{ selected_responsable|default:'' }}&area={{ selected_area|default:'' }}&defecto={{ selected_defecto|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
+            <a href="{% url 'reportes_exportar_excel' %}?search={{ search_query|urlencode }}&responsable={{ selected_responsable|default:'' }}&area={{ selected_area|default:'' }}&defecto={{ selected_defecto|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 border border-emerald-500 text-slate-950 text-sm font-bold hover:bg-emerald-400 transition-colors">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
                 </svg>
+                Exportar Excel
+            </a>
+
+            <a href="{% url 'reportes_exportar_csv' %}?search={{ search_query|urlencode }}&responsable={{ selected_responsable|default:'' }}&area={{ selected_area|default:'' }}&defecto={{ selected_defecto|default:'' }}&prioridad={{ selected_prioridad|default:'' }}&estatus={{ selected_estatus|default:'' }}&fecha_desde={{ fecha_desde }}&fecha_hasta={{ fecha_hasta }}"
+               class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-bold hover:bg-slate-700 transition-colors">
                 Exportar CSV
             </a>
 
@@ -303,6 +308,42 @@
         if (!nodo || typeof Chart === 'undefined') return;
 
         const datos = JSON.parse(nodo.textContent);
+        const etiquetasValoresPlugin = {
+            id: 'etiquetasValoresReclamaciones',
+            afterDatasetsDraw(chart) {
+                const { ctx } = chart;
+                ctx.save();
+                ctx.font = '700 11px system-ui, sans-serif';
+                ctx.textBaseline = 'middle';
+
+                chart.data.datasets.forEach((dataset, datasetIndex) => {
+                    const meta = chart.getDatasetMeta(datasetIndex);
+                    meta.data.forEach((element, index) => {
+                        const valor = Number(dataset.data[index] || 0);
+                        if (valor <= 0) return;
+
+                        if (chart.config.type === 'bar') {
+                            const x = Math.min(element.x + 8, chart.chartArea.right - 18);
+                            ctx.fillStyle = '#111827';
+                            ctx.textAlign = 'left';
+                            ctx.fillText(valor.toLocaleString('es-MX'), x, element.y);
+                        } else if (chart.config.type === 'doughnut') {
+                            const props = element.getProps(['x', 'y', 'innerRadius', 'outerRadius', 'startAngle', 'endAngle'], true);
+                            const angulo = (props.startAngle + props.endAngle) / 2;
+                            const radio = (props.innerRadius + props.outerRadius) / 2;
+                            ctx.fillStyle = '#ffffff';
+                            ctx.textAlign = 'center';
+                            ctx.fillText(
+                                valor.toLocaleString('es-MX'),
+                                props.x + Math.cos(angulo) * radio,
+                                props.y + Math.sin(angulo) * radio
+                            );
+                        }
+                    });
+                });
+                ctx.restore();
+            }
+        };
         const baseOptions = {
             responsive: true,
             maintainAspectRatio: false,
@@ -314,6 +355,18 @@
                         boxHeight: 12,
                         padding: 12,
                         font: { size: 11 }
+                    },
+                    generateLabels: function (chart) {
+                        const datosLeyenda = chart.data.labels || [];
+                        const valores = chart.data.datasets[0]?.data || [];
+                        return datosLeyenda.map((nombre, index) => ({
+                            text: `${nombre} (${Number(valores[index] || 0).toLocaleString('es-MX')})`,
+                            fillStyle: chart.data.datasets[0].backgroundColor[index],
+                            strokeStyle: chart.data.datasets[0].borderColor[index],
+                            lineWidth: 1,
+                            hidden: false,
+                            index
+                        }));
                     }
                 },
                 tooltip: {
@@ -386,7 +439,8 @@
             new Chart(canvas, {
                 type: tipo,
                 data: { labels: etiquetas, datasets: datasets },
-                options: opciones
+                options: opciones,
+                plugins: [etiquetasValoresPlugin]
             });
         }
 

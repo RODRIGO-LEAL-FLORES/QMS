@@ -461,30 +461,16 @@
                     <label class="text-sm text-slate-300">Fecha<input type="date" name="fecha_registro"
                             class="qms-edit-input"></label><label class="text-sm text-slate-300">Hora<input type="time"
                             name="hora_registro" class="qms-edit-input"></label>
-                    <label class="text-sm text-slate-300">Máquina<select name="id_maquina" required
-                            class="qms-edit-input">{% for x in maquinas %}<option value="{{ x.id_maquina }}">{{ x.nombre
-                                }}</option>{% endfor %}</select></label>
-                    <label class="text-sm text-slate-300">Operador<select name="id_operador" required
-                            class="qms-edit-input">{% for x in operadores %}<option value="{{ x.id_operador }}">{{
-                                x.numero_operador|default:'S/N' }} - {{ x.nombre }}</option>{% endfor %}</select></label>
-                    <label class="text-sm text-slate-300">Supervisor<select name="id_supervisor" required
-                            class="qms-edit-input">{% for x in supervisores %}<option value="{{ x.id_supervisor }}">{{
-                                x.nombre }}</option>{% endfor %}</select></label>
-                    <label class="text-sm text-slate-300">Cliente<select name="id_cliente" required
-                            class="qms-edit-input">{% for x in clientes %}<option value="{{ x.id_cliente }}">{{ x.nombre
-                                }}</option>{% endfor %}</select></label>
-                    <label class="text-sm text-slate-300">Tipo acero<select name="id_tipo_acero" required
-                            class="qms-edit-input">{% for x in tipos_acero %}<option value="{{ x.id_tipo_acero }}">{{
-                                x.especificacion }}</option>{% endfor %}</select></label>
+                    <label class="text-sm text-slate-300">Máquina<select name="id_maquina" required class="qms-edit-input">{% for x in maquinas %}<option value="{{ x.id_maquina }}">{{ x.nombre }}</option>{% endfor %}</select></label>
+                    <label class="text-sm text-slate-300">Operador<select name="id_operador" required class="qms-edit-input">{% for x in operadores %}<option value="{{ x.id_operador }}">{{ x.numero_operador|default:'S/N' }} - {{ x.nombre }}</option>{% endfor %}</select></label>
+                    <label class="text-sm text-slate-300">Supervisor<select name="id_supervisor" required class="qms-edit-input">{% for x in supervisores %}<option value="{{ x.id_supervisor }}">{{ x.nombre }}</option>{% endfor %}</select></label>
+                    <label class="text-sm text-slate-300">Cliente<select name="id_cliente" required class="qms-edit-input">{% for x in clientes %}<option value="{{ x.id_cliente }}">{{ x.nombre }}</option>{% endfor %}</select></label>
+                    <label class="text-sm text-slate-300">Tipo acero<select name="id_tipo_acero" required class="qms-edit-input">{% for x in tipos_acero %}<option value="{{ x.id_tipo_acero }}">{{ x.especificacion }}</option>{% endfor %}</select></label>
                     <label class="text-sm text-slate-300">Tipo laminación<select name="id_tipo_laminacion" required
                             class="qms-edit-input">{% for x in tipos_laminacion %}<option
                                 value="{{ x.id_tipo_laminacion }}">{{ x.especificacion }}</option>{% endfor %}</select></label>
-                    <label class="text-sm text-slate-300">Tipo pieza<select name="id_tipo_pieza" required
-                            class="qms-edit-input">{% for x in tipos_pieza %}<option value="{{ x.id_tipo_pieza }}">{{
-                                x.tipo_pieza }}</option>{% endfor %}</select></label>
-                    <label class="text-sm text-slate-300">Defecto<select name="id_defecto_scrap" required
-                            class="qms-edit-input">{% for x in defectos %}<option value="{{ x.id_defecto_scrap }}">{{
-                                x.defecto }}</option>{% endfor %}</select></label>
+                    <label class="text-sm text-slate-300">Tipo pieza<select name="id_tipo_pieza" required class="qms-edit-input">{% for x in tipos_pieza %}<option value="{{ x.id_tipo_pieza }}">{{ x.tipo_pieza }}</option>{% endfor %}</select></label>
+                    <label class="text-sm text-slate-300">Defecto<select name="id_defecto_scrap" required class="qms-edit-input">{% for x in defectos %}<option value="{{ x.id_defecto_scrap }}">{{ x.defecto }}</option>{% endfor %}</select></label>
                     <label class="text-sm text-slate-300">Clasificación<select name="id_clasificacion" required
                             class="qms-edit-input">{% for x in clasificaciones %}<option
                                 value="{{ x.id_clasificacion }}">{{ x.clasificacion }}</option>{% endfor %}</select></label>
@@ -573,6 +559,29 @@
         const nodo = document.getElementById('datosGraficasScrap');
         if (!nodo || typeof Chart === 'undefined') return;
         const datos = JSON.parse(nodo.textContent);
+        const etiquetasValoresScrapPlugin = {
+            id: 'etiquetasValoresScrap',
+            afterDatasetsDraw(chart) {
+                const { ctx } = chart;
+                ctx.save();
+                ctx.font = '700 11px system-ui, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#111827';
+
+                chart.data.datasets.forEach((dataset, datasetIndex) => {
+                    const meta = chart.getDatasetMeta(datasetIndex);
+                    meta.data.forEach((element, index) => {
+                        const valor = Number(dataset.data[index] || 0);
+                        if (valor <= 0) return;
+                        const texto = `${valor.toLocaleString('es-MX', { maximumFractionDigits: 2 })} kg`;
+                        const x = Math.min(element.x + 8, chart.chartArea.right - ctx.measureText(texto).width - 4);
+                        ctx.fillText(texto, x, element.y);
+                    });
+                });
+                ctx.restore();
+            }
+        };
         const ordenGraficas = ['graficaLaminaciones', 'graficaMaquinas', 'graficaDefectos', 'graficaClientes', 'graficaTurnos', 'graficaOperadores'];
         const contenedorGraficas = document.getElementById('graficasScrap');
         ordenGraficas.forEach(id => {
@@ -584,7 +593,7 @@
             const canvas = document.getElementById(id);
             if (!canvas) return;
             const items = datos[clave] || [];
-            new Chart(canvas, { type: 'bar', data: { labels: items.length ? items.map(x => x.nombre) : ['Sin datos'], datasets: [{ label: 'PNC (kg)', data: items.length ? items.map(x => x.total) : [0], backgroundColor: color, borderRadius: 5, maxBarThickness: 24 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${Number(ctx.parsed.x || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 })} kg PNC` } } }, scales: { x: { beginAtZero: true, grid: { color: 'rgba(148,163,184,.12)' }, ticks: { color: '#000000' } }, y: { grid: { display: false }, ticks: { color: '#000000', autoSkip: false, callback: function (v) { const t = this.getLabelForValue(v); return t.length > 24 ? t.slice(0, 24) + '…' : t; } } } } } });
+            new Chart(canvas, { type: 'bar', plugins: [etiquetasValoresScrapPlugin], data: { labels: items.length ? items.map(x => x.nombre) : ['Sin datos'], datasets: [{ label: 'PNC (kg)', data: items.length ? items.map(x => x.total) : [0], backgroundColor: color, borderRadius: 5, maxBarThickness: 24 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, layout: { padding: { right: 62 } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${Number(ctx.parsed.x || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 })} kg PNC` } } }, scales: { x: { beginAtZero: true, grid: { color: 'rgba(148,163,184,.12)' }, ticks: { color: '#000000' } }, y: { grid: { display: false }, ticks: { color: '#000000', autoSkip: false, font: { size: 11 } } } } } });
         });
     })();
 </script>

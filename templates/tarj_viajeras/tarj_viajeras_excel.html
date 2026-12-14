@@ -71,6 +71,35 @@
 const labels=JSON.parse(document.getElementById('labels-data').textContent);
 const datos=JSON.parse(document.getElementById('datos-data').textContent);
 const colores=['#22c55e','#3b82f6','#f59e0b','#a855f7','#ef4444','#06b6d4','#ec4899','#84cc16'];
+const etiquetasValoresTarjetasPlugin={
+    id:'etiquetasValoresTarjetas',
+    afterDatasetsDraw(chart){
+        const {ctx}=chart;
+        ctx.save();
+        ctx.font='700 11px system-ui, sans-serif';
+        ctx.textAlign='center';
+        ctx.textBaseline='bottom';
+        ctx.fillStyle='#334155';
+        chart.data.datasets.forEach((dataset,datasetIndex)=>{
+            const meta=chart.getDatasetMeta(datasetIndex);
+            meta.data.forEach((element,index)=>{
+                const valor=Number(dataset.data[index]||0);
+                if(chart.config.type==='doughnut'){
+                    if(valor<=0)return;
+                    const props=element.getProps(['x','y','innerRadius','outerRadius','startAngle','endAngle'],true);
+                    const angulo=(props.startAngle+props.endAngle)/2;
+                    const radio=(props.innerRadius+props.outerRadius)/2;
+                    ctx.fillStyle='#ffffff';
+                    ctx.textBaseline='middle';
+                    ctx.fillText(valor.toLocaleString('es-MX'),props.x+Math.cos(angulo)*radio,props.y+Math.sin(angulo)*radio);
+                }else if(valor>0){
+                    ctx.fillText(valor.toLocaleString('es-MX'),element.x,element.y-6);
+                }
+            });
+        });
+        ctx.restore();
+    }
+};
 
 new Chart(document.getElementById('graficaBarras'),{
     type:'bar',
@@ -82,7 +111,8 @@ new Chart(document.getElementById('graficaBarras'),{
             x:{ticks:{color:'#64748b'},grid:{display:false}},
             y:{beginAtZero:true,ticks:{color:'#64748b',precision:0},grid:{color:'#e2e8f0'}}
         }
-    }
+    },
+    plugins:[etiquetasValoresTarjetasPlugin]
 });
 
 new Chart(document.getElementById('graficaPastel'),{
@@ -90,8 +120,18 @@ new Chart(document.getElementById('graficaPastel'),{
     data:{labels:labels,datasets:[{data:datos,backgroundColor:colores,borderWidth:0}]},
     options:{
         responsive:true,maintainAspectRatio:false,cutout:'65%',
-        plugins:{legend:{position:'bottom',labels:{color:'#334155',padding:20}}}
-    }
+        plugins:{legend:{position:'bottom',generateLabels:function(chart){
+            return (chart.data.labels||[]).map((nombre,index)=>({
+                text:`${nombre} (${Number(chart.data.datasets[0].data[index]||0).toLocaleString('es-MX')})`,
+                fillStyle:chart.data.datasets[0].backgroundColor[index],
+                strokeStyle:chart.data.datasets[0].backgroundColor[index],
+                lineWidth:0,
+                hidden:false,
+                index
+            }));
+        },labels:{color:'#334155',padding:20}}}
+    },
+    plugins:[etiquetasValoresTarjetasPlugin]
 });
 </script>
 {% endblock %}
